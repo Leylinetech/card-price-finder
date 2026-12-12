@@ -8,6 +8,6 @@ A phone-friendly web app for Pokémon and Magic: The Gathering cards, with price
 
 Data sources: Scryfall (Magic), Pokémon TCG API, Frankfurter (exchange rates), and 401 Games / Face to Face through the relay in [`worker/`](worker/README.md).
 
-Decks are stored in the browser on each device; use Decks → Settings → Download backup to keep a copy.
+Decks are saved on each device and, once the relay has its database (see [`worker/README.md`](worker/README.md)), synced between devices through Cloudflare D1. Decks → Settings → Download backup still makes a file copy.
 
 No build step: `index.html` is the whole app.

@@ -4,7 +4,10 @@
 //
 // GET /price?store=401|f2f&name=Arcbound%20Ravager&game=mtg|pkm
 //   -> { store, name, listings: [{ title, url, foil, variants: [{ cond, price, available }] }] }
-// GET /health -> { ok: true }
+// GET /health -> { ok: true, db: true|false }
+// POST /sync (Authorization: Bearer <SYNC_KEY>) { decks: [...] } -> { decks: [...] }
+//   Saves your decks in a Cloudflare D1 database so phone and computer stay in sync.
+//   Needs a D1 database bound as DB and a secret named SYNC_KEY (see README.md).
 
 const STORES = {
   '401': { host: 'https://store.401games.ca', name: '401 Games' },
@@ -22,11 +25,15 @@ export default {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin') || '';
     const cors = allowed(origin)
-      ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin' }
+      ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400', Vary: 'Origin' }
       : { Vary: 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (url.pathname === '/sync') {
+      if (req.method !== 'POST') return json({ error: 'POST only' }, cors, 405);
+      return sync(req, env, cors);
+    }
     if (req.method !== 'GET') return json({ error: 'GET only' }, cors, 405);
-    if (url.pathname === '/health') return json({ ok: true, stores: Object.keys(STORES) }, cors);
+    if (url.pathname === '/health') return json({ ok: true, stores: Object.keys(STORES), db: !!(env.DB && env.SYNC_KEY) }, cors);
     if (url.pathname !== '/price') return json({ error: 'Not found' }, cors, 404);
 
     const key = url.searchParams.get('store');
@@ -62,6 +69,79 @@ function fetchStore(url) {
     headers: { Accept: 'application/json', 'User-Agent': 'CardPriceFinder/1.0 (personal price lookup)' },
     cf: { cacheTtl: 900 },
   });
+}
+
+// ---- deck sync (D1) ----
+
+let schemaReady = false;
+async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS decks (
+    id TEXT PRIMARY KEY,
+    data TEXT,
+    updated INTEGER NOT NULL,
+    deleted INTEGER NOT NULL DEFAULT 0
+  )`).run();
+  schemaReady = true;
+}
+
+// Compare keys without leaking timing.
+function sameKey(a, b) {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] || 0) ^ (y[i] || 0);
+  return diff === 0;
+}
+
+function cleanDeck(d) {
+  const boards = ['main', 'side', 'maybe'];
+  return {
+    id: String(d.id),
+    name: String(d.name || 'Untitled').slice(0, 80),
+    game: d.game === 'pkm' ? 'pkm' : 'mtg',
+    status: d.status === 'owned' ? 'owned' : 'planning',
+    cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 500).filter(c => c && c.name).map(c => ({
+      name: String(c.name).slice(0, 150),
+      qty: Math.max(1, Math.min(999, parseInt(c.qty) || 1)),
+      foil: !!c.foil,
+      board: boards.includes(c.board) ? c.board : 'main',
+    })),
+    created: Number(d.created) || Date.now(),
+  };
+}
+
+async function sync(req, env, cors) {
+  if (!env.DB || !env.SYNC_KEY) return json({ error: 'Deck sync is not set up on this relay' }, cors, 501);
+  const auth = req.headers.get('Authorization') || '';
+  if (!sameKey(auth, `Bearer ${env.SYNC_KEY}`)) return json({ error: 'Wrong sync key' }, cors, 401);
+  const body = await req.json().catch(() => null);
+  const incoming = Array.isArray(body?.decks) ? body.decks : null;
+  if (!incoming) return json({ error: 'Expected { decks: [...] }' }, cors, 400);
+  if (incoming.length > 1000) return json({ error: 'Too many decks' }, cors, 413);
+
+  await ensureSchema(env.DB);
+  const known = new Map(((await env.DB.prepare('SELECT id, updated FROM decks').all()).results || []).map(r => [r.id, r.updated]));
+
+  // Newest change wins, per deck. Deleted decks are kept as markers so other devices delete them too.
+  const writes = [];
+  for (const d of incoming) {
+    if (!d || typeof d.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(d.id)) continue;
+    const updated = Number(d.updated) || 0;
+    if (known.has(d.id) && known.get(d.id) >= updated) continue;
+    const deleted = d.deleted ? 1 : 0;
+    const data = deleted ? null : JSON.stringify(cleanDeck(d));
+    writes.push(env.DB.prepare(
+      'INSERT INTO decks (id, data, updated, deleted) VALUES (?1, ?2, ?3, ?4) ' +
+      'ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated = excluded.updated, deleted = excluded.deleted'
+    ).bind(d.id, data, updated, deleted));
+  }
+  if (writes.length) await env.DB.batch(writes);
+
+  const rows = (await env.DB.prepare('SELECT id, data, updated, deleted FROM decks ORDER BY updated DESC').all()).results || [];
+  const decks = rows.map(r => r.deleted
+    ? { id: r.id, updated: r.updated, deleted: true }
+    : { ...JSON.parse(r.data), id: r.id, updated: r.updated });
+  return json({ decks, saved: writes.length, at: Date.now() }, cors);
 }
 
 // ---- lookup (pure: also runs in a browser for testing, with host = '' and window.fetch) ----

@@ -322,10 +322,43 @@ const settings={
   get mix(){return store.get('cpf.mix',['401','f2f'])},
 };
 let decks=store.get('cpf.decks',[]);
-function saveDecks(){
-  const ok=store.set('cpf.decks',decks);
+let tombs=store.get('cpf.tombs',[]);// deleted decks waiting to sync: [{id,updated,deleted:true}]
+function writeLocal(){
+  const ok=store.set('cpf.decks',decks)&&store.set('cpf.tombs',tombs);
   if(!ok)toast('Could not save: browser storage is full or blocked');
   try{navigator.storage?.persist?.()}catch{}
+}
+function saveDecks(){writeLocal();scheduleSync()}
+
+/* ---- sync with the database on the relay ---- */
+const syncOn=()=>!!(settings.relay&&store.get('cpf.syncKey',''));
+let syncT,syncing=null;
+function scheduleSync(){if(!syncOn())return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),1200)}
+function syncStatus(msg){store.set('cpf.syncMsg',msg);const el=document.getElementById('syncMsg');if(el)el.textContent=msg}
+async function syncNow(manual){
+  if(!syncOn()){if(manual)syncStatus('Add the relay address and your sync key first.');return}
+  if(syncing)return syncing;
+  syncing=(async()=>{
+    try{
+      const r=await fetch(settings.relay+'/sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+store.get('cpf.syncKey','')},body:JSON.stringify({decks:[...decks,...tombs]})});
+      const d=await r.json().catch(()=>({}));
+      if(r.status===401){syncStatus('Sync key doesn’t match the one on your relay.');return}
+      if(r.status===501){syncStatus('The relay has no database yet. See the setup steps.');return}
+      if(!r.ok||!Array.isArray(d.decks)){syncStatus('Sync failed. Your decks are still saved on this device.');return}
+      const before=JSON.stringify(decks);
+      const local=new Map(decks.map(x=>[x.id,x]));
+      decks=d.decks.filter(x=>!x.deleted).map(x=>{const l=local.get(x.id);return l&&(l.updated||0)>(x.updated||0)?l:x});
+      for(const l of local.values())if(!d.decks.some(x=>x.id===l.id))decks.push(l);
+      tombs=[];writeLocal();
+      syncStatus('Synced '+new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}));
+      if(JSON.stringify(decks)===before)return;
+      const h=location.hash;
+      if(h==='#decks'||h.startsWith('#deck-'))route(true);
+      else if(!document.body.dataset.view||document.body.dataset.view==='search'){if(state.cards.length)render()}
+    }catch{syncStatus('Offline. Your decks are saved on this device and will sync later.')}
+    finally{syncing=null}
+  })();
+  return syncing;
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const deckById=id=>decks.find(d=>d.id===id);
@@ -616,11 +649,15 @@ function viewDeckList(){
 
 function settingsPanel(){
   const s=settings.ship;
-  return`<details class="panel" id="settings" style="margin-top:28px"><summary style="cursor:pointer;font-weight:700;min-height:32px">Settings, backup and how prices work</summary>
+  return`<details class="panel" id="settings" style="margin-top:28px"${document.getElementById('settings')?.open?' open':''}><summary style="cursor:pointer;font-weight:700;min-height:32px">Settings, backup and how prices work</summary>
     <h3 style="margin-top:14px">Canadian store prices</h3>
     <p class="meta">401 Games and Face to Face don't let other sites read their prices directly, so the app asks a small relay you run for free on Cloudflare. Paste its address here. Setup steps are in the repo's worker folder.</p>
     <div class="row"><input id="relay" class="field" style="flex:1;min-width:240px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin:0" placeholder="https://card-price-relay.yourname.workers.dev" value="${esc(settings.relay)}" autocomplete="off" aria-label="Relay address"><button class="btn" id="saveRelay" type="button">Save and test</button></div>
     <p id="relayMsg" class="meta"></p>
+    <h3 style="margin-top:18px">Sync decks between devices</h3>
+    <p class="meta">Your decks are saved in a small database on your relay, so your phone and computer show the same decks. Enter the same sync key on each device. It must match the SYNC_KEY secret on the relay.</p>
+    <div class="row"><input id="syncKey" type="password" style="flex:1;min-width:220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px" placeholder="Sync key" value="${esc(store.get('cpf.syncKey',''))}" autocomplete="off" aria-label="Sync key"><button class="btn" id="saveSync" type="button">Save and sync</button></div>
+    <p id="syncMsg" class="meta">${esc(syncOn()?store.get('cpf.syncMsg','Not synced yet'):'Sync is off.')}</p>
     <h3 style="margin-top:18px">Shipping per store</h3>
     <p class="meta">Added once for every store you buy from, so a mix of stores pays shipping more than once. Leave at 0 to ignore shipping.</p>
     <div class="row">${STORES.map(st=>`<label class="field" style="flex:1;min-width:130px">${esc(st.name)}<input type="number" inputmode="decimal" min="0" step="0.01" data-ship="${st.id}" value="${+s[st.id]||0}"></label>`).join('')}</div>
@@ -703,7 +740,7 @@ function viewDeck(id,autoPrice){
   $('#copyList').addEventListener('click',()=>copy(listText(d)));
   const del=$('#delBtn');
   del.addEventListener('click',()=>{
-    if(del.dataset.arm){decks=decks.filter(x=>x.id!==d.id);delete deckTotals[d.id];store.set('cpf.totals',deckTotals);saveDecks();toast('Deck deleted');location.hash='#decks';return}
+    if(del.dataset.arm){decks=decks.filter(x=>x.id!==d.id);tombs.push({id:d.id,updated:Date.now(),deleted:true});delete deckTotals[d.id];store.set('cpf.totals',deckTotals);saveDecks();toast('Deck deleted');location.hash='#decks';return}
     del.dataset.arm='1';del.textContent='Tap again to delete';setTimeout(()=>{if(del.isConnected){delete del.dataset.arm;del.textContent='Delete deck'}},4000);
   });
   if(deckPrices[d.id])showResult(d);
@@ -813,11 +850,12 @@ V.addEventListener('click',async e=>{
     const m=$('#relayMsg');
     if(!v){m.textContent='Relay removed. Canadian store prices are off.';return}
     m.textContent='Testing…';
-    try{const r=await fetch(v+'/health');const d=await r.json();m.textContent=d.ok?'Connected. 401 Games and Face to Face prices are on.':'The relay answered, but not as expected.'}
+    try{const r=await fetch(v+'/health');const d=await r.json();m.textContent=d.ok?'Connected. 401 Games and Face to Face prices are on.'+(d.db?' Deck sync is available.':' Deck sync isn’t set up on the relay yet.'):'The relay answered, but not as expected.'}
     catch{m.textContent='Could not reach the relay. Check the address, and that this site is in the relay’s allowed list.'}
     priceCache={};store.set('cpf.pc',{});
   }
   if(t.id==='saveKey'){store.set('cpf.key',$('#key').value.trim());toast('Key saved')}
+  if(t.id==='saveSync'){const k=$('#syncKey').value.trim();store.set('cpf.syncKey',k);if(!k){syncStatus('Sync is off.');return}syncStatus('Syncing…');await syncNow(true)}
   if(t.id==='exp'||t.id==='expCopy'){
     const data=JSON.stringify({app:'card-price-finder',version:1,exported:new Date().toISOString(),decks},null,1);
     if(t.id==='expCopy'){copy(data);return}
@@ -838,7 +876,7 @@ V.addEventListener('change',async e=>{
         if(!x||!x.id||!x.name||!Array.isArray(x.cards))continue;
         const clean={id:String(x.id),name:String(x.name).slice(0,80),game:x.game==='pkm'?'pkm':'mtg',status:x.status==='owned'?'owned':'planning',
           cards:x.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name).slice(0,150),qty:Math.max(1,Math.min(999,parseInt(c.qty)||1)),foil:!!c.foil,board:['main','side','maybe'].includes(c.board)?c.board:'main'})),
-          created:+x.created||Date.now(),updated:+x.updated||Date.now()};
+          created:+x.created||Date.now(),updated:Math.max(+x.updated||0,Date.now())};
         const i=decks.findIndex(y=>y.id===clean.id);
         if(i>=0)decks[i]=clean;else decks.push(clean);n++;
       }
@@ -848,7 +886,7 @@ V.addEventListener('change',async e=>{
 });
 
 /* =================== routing =================== */
-function route(){
+function route(keep){
   const h=location.hash.slice(1);
   const decksView=h==='decks'||h==='new'||h.startsWith('deck-')||h.startsWith('edit-');
   document.body.dataset.view=decksView?'decks':'search';
@@ -860,7 +898,7 @@ function route(){
   else if(h==='new')viewEditor(null);
   else if(h.startsWith('edit-'))viewEditor(h.slice(5));
   else viewDeck(h.slice(5));
-  window.scrollTo(0,0);
+  if(!keep)window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);
 
@@ -879,6 +917,8 @@ setGame(state.game);
 $('#sort').value=state.sort;
 $('#priced').checked=state.priced;
 chips();showFx();route();
+syncNow();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 loadFx().then(fx=>{state.fx=fx;showFx();if(state.cards.length){for(const c of state.cards){const m=c.prices[0];c.main=m?toCad(m.val,m.cur):null}render()}});
 }
