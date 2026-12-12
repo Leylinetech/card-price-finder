@@ -16,45 +16,64 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f5f3ef,#111113);--panel:light-dark(#ffffff,#1c1c20);--ink:light-dark(#18181b,#f3f3f4);--mute:light-dark(#5c5c64,#a4a4ad);--line:light-dark(#e3dfd8,#2f2f36);--red:#b80f2a;--red2:#8e0a1f;--gold:#f6b800;--link:light-dark(#1d4ed8,#8fb0ff);--chip:light-dark(#efece6,#26262c)}
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ef,#111113);--panel:light-dark(#ffffff,#1c1c20);--ink:light-dark(#18181b,#f3f3f4);--mute:light-dark(#5c5c64,#a4a4ad);--line:light-dark(#e3dfd8,#2f2f36);--red:#b80f2a;--red2:#8e0a1f;--gold:#f6b800;--link:light-dark(#1d4ed8,#8fb0ff);--chip:light-dark(#efece6,#26262c);--good:light-dark(#0f7a3d,#5fd393);--warn:light-dark(#fff2cc,#3a2e08)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Rubik,Inter,system-ui,sans-serif;margin:0;line-height:1.05}
-button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:Rubik,Inter,system-ui,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--link)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
-main.wrap{padding-bottom:env(safe-area-inset-bottom)}
+[hidden]{display:none!important}
+.meta{font-size:13px;color:var(--mute)}
+.btn{min-height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--red);color:#fff;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn.alt{background:var(--chip);color:var(--ink)}
+.btn.gold{background:var(--gold);color:#18181b}
+.btn:disabled{opacity:.5;cursor:default}
+.scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-view="search">
 
 <style>
-header{background:var(--red);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 26px}
-header h1{font-size:clamp(32px,6vw,48px);font-weight:800}
-header p{margin:6px 0 18px;opacity:.9;font-size:15px}
-.games{display:inline-flex;background:var(--red2);border-radius:999px;padding:4px;gap:4px;margin-bottom:14px}
+header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header h1{font-size:clamp(28px,5.5vw,44px);font-weight:800}
+nav.tabs{display:inline-flex;background:var(--red2);border-radius:999px;padding:4px;gap:4px}
+nav.tabs a{color:#fff;text-decoration:none;padding:0 18px;min-height:40px;display:inline-flex;align-items:center;border-radius:999px;font-weight:600}
+nav.tabs a[aria-current=page]{background:#fff;color:var(--red)}
+header p{margin:6px 0 16px;opacity:.9;font-size:15px}
+.games{display:inline-flex;background:var(--red2);border-radius:999px;padding:4px;gap:4px;margin-bottom:12px}
 .games button{border:0;background:none;color:#fff;padding:0 18px;min-height:40px;border-radius:999px;cursor:pointer;font-weight:600}
 .games button[aria-pressed=true]{background:#fff;color:var(--red)}
 form.search{display:flex;gap:8px}
 form.search input{flex:1;min-height:52px;border:0;border-radius:12px;padding:0 16px;font-size:17px;background:#fff;color:#18181b}
 form.search button{min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--gold);color:#18181b;font-weight:700;cursor:pointer}
 .fx{margin-top:12px;font-size:13px;opacity:.9}
+body[data-view=decks] #searchbox{display:none}
 </style>
 <header>
   <div class="wrap">
-    <h1>Card price finder</h1>
-    <p>Pokémon and Magic: The Gathering prices, converted to Canadian dollars.</p>
-    <div class="games" role="group" aria-label="Game">
-      <button type="button" data-game="both" aria-pressed="false">Both</button>
-      <button type="button" data-game="pkm" aria-pressed="false">Pokémon</button>
-      <button type="button" data-game="mtg" aria-pressed="false">Magic</button>
+    <div class="top">
+      <h1>Card price finder</h1>
+      <nav class="tabs" aria-label="Sections">
+        <a href="#search" id="tabSearch">Search</a>
+        <a href="#decks" id="tabDecks">Decks</a>
+      </nav>
     </div>
-    <form class="search" id="form" role="search">
-      <input id="q" type="search" placeholder="Card name, e.g. Charizard or Sol Ring" autocomplete="off" enterkeyhint="search" aria-label="Card name">
-      <button type="submit">Search</button>
-    </form>
+    <div id="searchbox">
+      <p>Pokémon and Magic: The Gathering prices, converted to Canadian dollars.</p>
+      <div class="games" role="group" aria-label="Game">
+        <button type="button" data-game="both" aria-pressed="false">Both</button>
+        <button type="button" data-game="pkm" aria-pressed="false">Pokémon</button>
+        <button type="button" data-game="mtg" aria-pressed="false">Magic</button>
+      </div>
+      <form class="search" id="form" role="search">
+        <input id="q" type="search" placeholder="Card name, e.g. Charizard or Sol Ring" autocomplete="off" enterkeyhint="search" aria-label="Card name">
+        <button type="submit">Search</button>
+      </form>
+    </div>
     <div class="fx" id="fx">Loading exchange rate…</div>
   </div>
 </header>
@@ -64,13 +83,35 @@ form.search button{min-height:52px;padding:0 22px;border:0;border-radius:12px;ba
 .bar .count{flex:1;font-weight:600}
 .bar select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 10px}
 .bar label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
-.bar input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:6px}
 .chips button{border:0;background:var(--chip);border-radius:999px;padding:0 14px;min-height:36px;cursor:pointer;font-size:14px}
 .note{font-size:14px;color:var(--mute);padding:4px 0}
 .err{background:light-dark(#fde8eb,#3a1218);border-radius:10px;padding:10px 14px;margin:6px 0;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;padding:8px 0 40px}
+@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card .art{display:block;width:100%;border:0;padding:10px 10px 0;background:none;cursor:zoom-in}
+.card img,.ph{width:100%;aspect-ratio:63/88;border-radius:10px;object-fit:cover;display:block;background:var(--chip)}
+.card .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card h3{font-size:17px;font-weight:600;line-height:1.2}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--chip);color:var(--ink)}
+.tag.pkm{background:#ffe27a;color:#3b2f00}.tag.mtg{background:#2b2b33;color:#fff}
+.own{display:block;background:var(--warn);border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:600;margin-top:4px}
+.price{font-family:Rubik,Inter,sans-serif;font-size:26px;font-weight:800;margin-top:6px;line-height:1.1}
+.price small{display:block;font-family:Inter,sans-serif;font-size:12px;font-weight:500;color:var(--mute)}
+.none{font-size:15px;color:var(--mute);margin-top:6px}
+.more{list-style:none;margin:4px 0 0;padding:0;font-size:13px}
+.more li{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:3px 0}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
+.links a{font-size:13px;font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:0 9px;min-height:32px;display:inline-flex;align-items:center}
+.links a.ca{border-color:var(--red);color:var(--red)}
+@media(prefers-color-scheme:dark){.links a.ca{color:#ff8a9b;border-color:#ff8a9b}}
+.skel{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
 </style>
-<main class="wrap">
+<main class="wrap" id="viewSearch">
   <div class="bar">
     <div class="count" id="count" aria-live="polite">Search for a card to see prices</div>
     <select id="sort" aria-label="Sort">
@@ -83,52 +124,61 @@ form.search button{min-height:52px;padding:0 22px;border:0;border-radius:12px;ba
   </div>
   <div class="chips" id="chips"></div>
   <div id="errs"></div>
-
-<style>
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;padding:8px 0 40px}
-@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-.card .art{display:block;width:100%;border:0;padding:10px 10px 0;background:none;cursor:zoom-in}
-.card img,.ph{width:100%;aspect-ratio:63/88;border-radius:10px;object-fit:cover;display:block;background:var(--chip)}
-.card .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
-.card h3{font-size:17px;font-weight:600;line-height:1.2}
-.meta{font-size:13px;color:var(--mute)}
-.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--chip);color:var(--ink)}
-.tag.pkm{background:#ffe27a;color:#3b2f00}.tag.mtg{background:#2b2b33;color:#fff}
-.price{font-family:Rubik,Inter,sans-serif;font-size:26px;font-weight:800;margin-top:6px;line-height:1.1}
-.price small{display:block;font-family:Inter,sans-serif;font-size:12px;font-weight:500;color:var(--mute)}
-.none{font-size:15px;color:var(--mute);margin-top:6px}
-.more{list-style:none;margin:4px 0 0;padding:0;font-size:13px}
-.more li{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:3px 0}
-.more b{font-weight:600}
-.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
-.links a{font-size:13px;font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:0 9px;min-height:32px;display:inline-flex;align-items:center}
-.links a.ca{border-color:var(--red);color:var(--red)}
-@media(prefers-color-scheme:dark){.links a.ca{color:#ff8a9b;border-color:#ff8a9b}}
-.skel{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.5}}
-.empty{text-align:center;color:var(--mute);padding:48px 16px}
-</style>
   <div class="grid" id="grid"></div>
+</main>
 
 <style>
-details.set{border-top:1px solid var(--line);padding:16px 0 40px;font-size:14px;color:var(--mute)}
-details.set summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center}
-details.set .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-details.set input{flex:1;min-width:220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px}
-details.set button{min-height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--red);color:#fff;font-weight:600;cursor:pointer}
+#viewDecks{padding-top:18px;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.dhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dhead h2{font-size:clamp(24px,4.5vw,34px);font-weight:800}
+.decklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.dcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:6px}
+.dcard h3{font-size:20px}
+.status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px}
+.status.owned{background:light-dark(#d9f2e3,#123522);color:var(--good)}
+.status.planning{background:var(--chip);color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.panel h3{font-size:19px;margin-bottom:8px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-weight:600;font-size:14px}
+.field input,.field select,.field textarea{font-weight:400;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px}
+.field textarea{min-height:240px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--panel);min-height:42px;padding:0 14px;cursor:pointer;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:15px}
+.opts label{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:36px}
+.prog{height:8px;background:var(--chip);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.prog i{display:block;height:100%;background:var(--red);width:0;transition:width .2s}
+.sum{display:flex;flex-direction:column;gap:10px}
+.srow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center}
+.srow .bar2{height:26px;background:var(--chip);border-radius:6px;overflow:hidden}
+.srow .bar2 i{display:block;height:100%;background:light-dark(#c9c4bb,#4a4a52)}
+.srow.mix .bar2 i{background:var(--gold)}
+.srow.best .bar2 i{background:var(--red)}
+.srow b{font-family:Rubik,Inter,sans-serif;font-size:19px;font-weight:800;white-space:nowrap}
+.srow .nm{font-weight:600;font-size:15px;line-height:1.2}
+.srow .miss{grid-column:2/4;font-size:13px;color:var(--mute);margin-top:-6px}
+.verdict{font-size:17px;margin:4px 0 12px}
+.verdict strong{font-family:Rubik,Inter,sans-serif}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.shop .panel{margin:0}
+.shop ul{list-style:none;padding:0;margin:6px 0 10px;font-size:14px}
+.shop li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px dashed var(--line)}
+table.cards{border-collapse:collapse;width:100%;font-size:14px}
+table.cards th,table.cards td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+table.cards th:nth-child(-n+2),table.cards td:nth-child(-n+2){text-align:left}
+table.cards th{font-size:12px;color:var(--mute);font-weight:600}
+table.cards td a{text-decoration:none;font-weight:600}
+td.low a,td.low span{color:var(--good)}
+td.low{background:light-dark(#eef9f2,#13261b)}
+.na{color:var(--mute);font-size:12px}
+.small{font-size:12px;color:var(--mute);font-weight:400}
+@media(max-width:600px){table.cards{font-size:13px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;text-align:start!important}.stack td:nth-child(-n+2){grid-column:1/-1}.stack td::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}.stack td:nth-child(-n+2)::before{display:none}}
+.danger{background:none;border:1px solid var(--red);color:var(--red)}
+@media(prefers-color-scheme:dark){.danger{color:#ff8a9b;border-color:#ff8a9b}}
 </style>
-  <details class="set">
-    <summary>Settings and how prices work</summary>
-    <p>Magic prices come from Scryfall (TCGplayer in USD, Cardmarket in EUR). Pokémon prices come from the Pokémon TCG API (TCGplayer market in USD, Cardmarket trend in EUR). Both are converted to CAD with the latest daily exchange rate. They are US and EU marketplace prices, not Canadian shelf prices, so use the 401 Games and Face to Face links (red) to check what Canadian stores are charging.</p>
-    <p>The Pokémon API allows about 1,000 searches a day without a key. For more, get a free key at pokemontcg.io and paste it here. It is saved in this browser only.</p>
-    <div class="row">
-      <input id="key" type="password" placeholder="Pokémon TCG API key (optional)" autocomplete="off" aria-label="Pokémon TCG API key">
-      <button type="button" id="saveKey">Save key</button>
-    </div>
-    <div id="keyMsg"></div>
-  </details>
-</main>
+<main class="wrap" id="viewDecks" hidden></main>
 
 <style>
 dialog{border:0;border-radius:18px;padding:0;max-width:min(860px,94vw);width:100%;background:var(--panel);color:var(--ink)}
@@ -138,26 +188,35 @@ dialog::backdrop{background:rgb(0 0 0/.6)}
 .dl img{width:100%;border-radius:14px;display:block}
 .dl h2{font-size:28px;font-weight:800;padding-right:40px}
 .close{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:var(--chip);font-size:22px;cursor:pointer}
-table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}
-th,td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--line)}
-th:first-child,td:first-child{text-align:left}
-th{font-weight:600;color:var(--mute);font-size:12px}
-.scroll{overflow-x:auto}
+.dl table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}
+.dl th,.dl td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--line)}
+.dl th:first-child,.dl td:first-child{text-align:left}
+.dl th{font-weight:600;color:var(--mute);font-size:12px}
+.adddeck{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.adddeck select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);flex:1}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;z-index:9;max-width:92vw}
 </style>
 <dialog id="dlg" aria-label="Card details"><button class="close" id="close" aria-label="Close">×</button><div id="dlgBody"></div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
-const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
 const money=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'});
 const fmt=n=>n==null||isNaN(n)?'—':money.format(n);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘`]/g,"'").replace(/\s+/g,' ').trim();
+const nameKey=s=>norm(String(s).split(' // ')[0]);
+let toastT;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied')}catch{toast('Copy did not work in this browser')}}
 
 const state={game:store.get('cpf.game','both'),sort:store.get('cpf.sort','price-desc'),priced:store.get('cpf.priced',false),cards:[],fx:{usd:1.38,eur:1.6,date:'estimate',live:false},q:'',seq:0};
 
-/* ---------- exchange rate ---------- */
+/* =================== exchange rate =================== */
 async function loadFx(){
   const cached=store.get('cpf.fx',null);
   if(cached&&Date.now()-cached.t<6*3600e3) return cached;
@@ -180,23 +239,29 @@ function showFx(){
 }
 const toCad=(v,cur)=>v==null||v===''?null:+v*(cur==='eur'?state.fx.eur:state.fx.usd);
 
-/* ---------- Pokémon (pokemontcg.io) ---------- */
+/* =================== price sources =================== */
+// Pokémon TCG API often answers 500/502 on the first try, so retry a few times.
+async function ptcgFetch(u){
+  const key=store.get('cpf.key','');let r=null;
+  for(let a=0;a<8;a++){
+    try{r=await fetch(u,key?{headers:{'X-Api-Key':key}}:{})}catch{r=null}
+    if(r&&(r.ok||(r.status>=400&&r.status<500)))break;
+    await sleep(Math.min(250*(a+1),1200));
+  }
+  if(r?.status===429)throw new Error('Pokémon: daily search limit reached. Add a free API key in Decks → Settings.');
+  if(!r?.ok)throw new Error('Pokémon: the price service is not responding right now ('+(r?.status||'network error')+'). Try again in a moment.');
+  return r.json();
+}
+// Scryfall asks for ~10 requests a second at most.
+let scryGate=Promise.resolve();
+function scryFetch(u){const p=scryGate.then(()=>fetch(u,{headers:{Accept:'application/json'}}));scryGate=p.then(()=>sleep(110),()=>sleep(110));return p}
+
+/* ---- single-card search (Search tab) ---- */
 const PVAR={normal:'Normal',holofoil:'Holofoil',reverseHolofoil:'Reverse holo','1stEditionHolofoil':'1st Edition holo','1stEditionNormal':'1st Edition',unlimitedHolofoil:'Unlimited holo',unlimited:'Unlimited'};
 async function searchPokemon(q){
   const t=q.replace(/["\\]/g,'').trim();
   const query=/\s/.test(t)?`name:"${t}"`:`name:${t}*`;
-  const u='https://api.pokemontcg.io/v2/cards?'+new URLSearchParams({q:query,pageSize:'60',orderBy:'-set.releaseDate',select:'id,name,number,rarity,set,images,tcgplayer,cardmarket'});
-  const key=store.get('cpf.key','');
-  /* this API often returns 500/502 on the first try, so retry a few times */
-  let r=null;
-  for(let a=0;a<8;a++){
-    try{r=await fetch(u,key?{headers:{'X-Api-Key':key}}:{})}catch{r=null}
-    if(r&&(r.ok||(r.status>=400&&r.status<500)))break;
-    await new Promise(ok=>setTimeout(ok,Math.min(250*(a+1),1200)));
-  }
-  if(r?.status===429)throw new Error('Pokémon: daily search limit reached. Add a free API key in Settings at the bottom.');
-  if(!r?.ok)throw new Error('Pokémon: the price service is not responding right now ('+(r?.status||'network error')+'). Try again in a moment.');
-  const d=await r.json();
+  const d=await ptcgFetch('https://api.pokemontcg.io/v2/cards?'+new URLSearchParams({q:query,pageSize:'60',orderBy:'-set.releaseDate',select:'id,name,number,rarity,set,images,tcgplayer,cardmarket'}));
   return{cards:(d.data||[]).map(normPokemon),total:d.totalCount||0};
 }
 function normPokemon(c){
@@ -213,11 +278,8 @@ function normPokemon(c){
     img:c.images?.small,imgL:c.images?.large||c.images?.small,prices,updated:c.tcgplayer?.updatedAt||c.cardmarket?.updatedAt||'',
     links:[c.tcgplayer?.url&&{label:'TCGplayer',url:c.tcgplayer.url},c.cardmarket?.url&&{label:'Cardmarket',url:c.cardmarket.url}].filter(Boolean)};
 }
-
-/* ---------- Magic (Scryfall) ---------- */
 async function scry(q){
-  const u='https://api.scryfall.com/cards/search?'+new URLSearchParams({q,unique:'prints',order:'released',dir:'desc'});
-  const r=await fetch(u,{headers:{Accept:'application/json'}});
+  const r=await scryFetch('https://api.scryfall.com/cards/search?'+new URLSearchParams({q,unique:'prints',order:'released',dir:'desc'}));
   const d=await r.json().catch(()=>({}));
   if(r.status===404)return null;
   if(!r.ok||d.object==='error')throw new Error('Magic: '+(d.details||'Scryfall returned an error ('+r.status+').'));
@@ -225,7 +287,6 @@ async function scry(q){
 }
 async function searchMagic(q){
   q=q.trim();
-  /* plain names: try the exact card first so "Sol Ring" doesn't pull in "Searing Soloist" */
   const plain=!/[:!"=<>()]/.test(q);
   const exact=plain?await scry('!"'+q+'"'):null;
   return exact||await scry(q)||{cards:[],total:0};
@@ -240,14 +301,197 @@ function normMagic(c){
     img:im.normal||im.small,imgL:im.large||im.normal,prices,updated:'',
     links:[pu.tcgplayer&&{label:'TCGplayer',url:pu.tcgplayer},pu.cardmarket&&{label:'Cardmarket',url:pu.cardmarket},c.scryfall_uri&&{label:'Scryfall',url:c.scryfall_uri}].filter(Boolean)};
 }
-
-/* ---------- Canadian store search links ---------- */
 const caLinks=c=>[
   {label:'401 Games',url:'https://store.401games.ca/search?q='+encodeURIComponent(c.name),ca:true},
   {label:'Face to Face',url:'https://www.facetofacegames.com/search?q='+encodeURIComponent(c.name),ca:true}
 ];
 
-/* ---------- search ---------- */
+/* =================== decks: data =================== */
+const STORES=[
+  {id:'401',name:'401 Games',ca:true},
+  {id:'f2f',name:'Face to Face',ca:true},
+  {id:'tcg',name:'TCGplayer (US)',ca:false},
+  {id:'cm',name:'Cardmarket (EU)',ca:false},
+];
+const SNAME=Object.fromEntries(STORES.map(s=>[s.id,s.name]));
+const settings={
+  get relay(){return(store.get('cpf.relay','')||'').trim().replace(/\/+$/,'')},
+  get cond(){return store.get('cpf.cond','nm')},
+  get skipOwned(){return store.get('cpf.skipOwned',true)},
+  get ship(){return{'401':0,f2f:0,tcg:0,cm:0,...store.get('cpf.ship',{})}},
+  get mix(){return store.get('cpf.mix',['401','f2f'])},
+};
+let decks=store.get('cpf.decks',[]);
+function saveDecks(){
+  const ok=store.set('cpf.decks',decks);
+  if(!ok)toast('Could not save: browser storage is full or blocked');
+  try{navigator.storage?.persist?.()}catch{}
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const deckById=id=>decks.find(d=>d.id===id);
+
+/* deck list parsing: "4 Name", "4x Name", "Name", headers like Sideboard, set codes like (2X2) 117 */
+function parseList(text,game){
+  const out=new Map();let board='main';
+  for(const raw of String(text).split(/\r?\n/)){
+    let l=raw.trim();
+    if(!l||/^(\/\/|#)/.test(l))continue;
+    const h=l.replace(/[:\s]*(\(\d+\))?\s*\d*$/,'').toLowerCase();
+    if(/^(sideboard|side board|sb)$/.test(h)){board='side';continue}
+    if(/^(maybeboard|maybe)$/.test(h)){board='maybe';continue}
+    if(/^(deck|main ?deck|mainboard|main|commander|companion|about|name .*)$/.test(h)){board='main';continue}
+    if(/^(pok[eé]mon|trainers?|energy|energies|total cards)$/.test(h))continue;
+    let b=board;
+    if(/^sb:\s*/i.test(l)){b='side';l=l.replace(/^sb:\s*/i,'')}
+    let qty=1,name=l;
+    const m=l.match(/^(\d+)\s*[xX]?\s+(.+)$/);
+    if(m){qty=+m[1];name=m[2]}
+    const foil=/\*(f|e|foil)\*|\(foil\)|\[foil\]/i.test(name);
+    name=name.replace(/\s*\*[a-z]+\*/gi,'').replace(/\s*[\(\[]foil[\)\]]/gi,'')
+      .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9\-★]+)?\s*$/,'')
+      .replace(/\s+\[[A-Za-z0-9]{2,6}\](\s+[A-Za-z0-9\-★]+)?\s*$/,'');
+    if(game==='pkm')name=name.replace(/\s+[A-Z][A-Za-z0-9\-]{1,6}\s+[A-Z]{0,4}\d+[a-z]?$/,'');
+    name=name.replace(/\s+/g,' ').trim();
+    if(!name||!qty)continue;
+    const k=b+'|'+norm(name)+'|'+(foil?1:0);
+    const ex=out.get(k);
+    if(ex)ex.qty+=qty;else out.set(k,{name,qty,foil,board:b});
+  }
+  return[...out.values()];
+}
+const listText=d=>{
+  const g=b=>d.cards.filter(c=>c.board===b).map(c=>`${c.qty} ${c.name}${c.foil?' *F*':''}`).join('\n');
+  return[g('main'),d.cards.some(c=>c.board==='side')?'\nSideboard\n'+g('side'):'',d.cards.some(c=>c.board==='maybe')?'\nMaybeboard\n'+g('maybe'):''].join('\n').trim();
+};
+const countCards=(d,b)=>d.cards.filter(c=>!b||c.board===b).reduce((s,c)=>s+c.qty,0);
+
+/* cards you own = cards in decks marked "I own this deck" */
+function ownedIndex(excludeId){
+  const m=new Map();
+  for(const d of decks){
+    if(d.status!=='owned'||d.id===excludeId)continue;
+    for(const c of d.cards){
+      if(c.board==='maybe')continue;
+      const k=nameKey(c.name);const e=m.get(k)||{qty:0,decks:[]};
+      e.qty+=c.qty;if(!e.decks.includes(d.name))e.decks.push(d.name);m.set(k,e);
+    }
+  }
+  return m;
+}
+const ownText=o=>`You own ${o.qty} · ${o.decks.join(', ')}`;
+
+/* =================== decks: pricing =================== */
+const isNM=c=>/^(nm|near mint|mint|nm\/m|nm-m)\b/i.test(String(c).trim());
+const PC_TTL=12*3600e3;
+let priceCache=store.get('cpf.pc',{});
+(function prune(){const now=Date.now();for(const k in priceCache)if(now-priceCache[k].t>PC_TTL)delete priceCache[k];store.set('cpf.pc',priceCache)})();
+const pcKey=(game,c,cond)=>`${game}|${norm(c.name)}|${c.foil?1:0}|${cond}`;
+
+async function apiMtgCard(name,foil){
+  const r=await scryFetch('https://api.scryfall.com/cards/search?'+new URLSearchParams({q:`!"${name.replace(/"/g,'')}" game:paper -border:gold -is:oversized -set:ced -set:cei -set:30a`,unique:'prints'}));
+  if(r.status===404)return{tcg:{cad:null,reason:'Not found'},cm:{cad:null,reason:'Not found'}};
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.details||'Scryfall '+r.status);
+  let tcg=null,cm=null;
+  for(const c of d.data||[]){
+    const p=c.prices||{},pu=c.purchase_uris||{};
+    const u=foil?(p.usd_foil||p.usd_etched):p.usd, e=foil?p.eur_foil:p.eur;
+    if(u&&(!tcg||+u<tcg.v))tcg={v:+u,url:pu.tcgplayer,label:c.set_name};
+    if(e&&(!cm||+e<cm.v))cm={v:+e,url:pu.cardmarket,label:c.set_name};
+  }
+  return{
+    tcg:tcg?{cad:toCad(tcg.v,'usd'),orig:tcg.v,cur:'usd',url:tcg.url,label:'Cheapest printing: '+tcg.label}:{cad:null,reason:'No price'},
+    cm:cm?{cad:toCad(cm.v,'eur'),orig:cm.v,cur:'eur',url:cm.url,label:'Cheapest printing: '+cm.label}:{cad:null,reason:'No price'},
+  };
+}
+async function apiPkmCard(name){
+  const d=await ptcgFetch('https://api.pokemontcg.io/v2/cards?'+new URLSearchParams({q:`name:"${name.replace(/["\\]/g,'')}"`,pageSize:'100',select:'id,name,set,tcgplayer,cardmarket'}));
+  let tcg=null,cm=null;
+  for(const c of d.data||[]){
+    for(const v of Object.values(c.tcgplayer?.prices||{})){const x=v.market??v.mid;if(x!=null&&(!tcg||x<tcg.v))tcg={v:x,url:c.tcgplayer.url,label:c.set?.name}}
+    const p=c.cardmarket?.prices;const y=p&&(p.trendPrice??p.averageSellPrice);
+    if(y&&(!cm||y<cm.v))cm={v:y,url:c.cardmarket.url,label:c.set?.name};
+  }
+  const nf=(d.data||[]).length?'No price':'Not found';
+  return{
+    tcg:tcg?{cad:toCad(tcg.v,'usd'),orig:tcg.v,cur:'usd',url:tcg.url,label:'Cheapest printing: '+tcg.label}:{cad:null,reason:nf},
+    cm:cm?{cad:toCad(cm.v,'eur'),orig:cm.v,cur:'eur',url:cm.url,label:'Cheapest printing: '+cm.label}:{cad:null,reason:nf},
+  };
+}
+async function relayCard(storeId,name,game,foil,cond){
+  const base=settings.relay;
+  if(!base)return{cad:null,reason:'Set up store prices'};
+  let r;
+  try{r=await fetch(`${base}/price?`+new URLSearchParams({store:storeId,name,game}))}
+  catch{return{cad:null,reason:'Relay unreachable'}}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)return{cad:null,reason:d.error?'Store error':'Relay error'};
+  const notLegal=/\b(WC\d{2}|WC9[6-9]|CED|CEI|30A)\b|World Championship|Collectors'? Edition|30th Anniversary|Oversized/i;
+  const lists=(d.listings||[]).filter(l=>(foil?l.foil:!l.foil)&&!(game==='mtg'&&notLegal.test(l.title)));
+  let best=null;
+  for(const l of lists)for(const v of l.variants||[]){
+    if(!v.available)continue;
+    if(cond==='nm'&&!isNM(v.cond)&&v.cond!=='Any')continue;
+    if(!best||v.price<best.cad)best={cad:v.price,url:l.url,label:`${l.title} · ${v.cond}`};
+  }
+  if(best)return best;
+  return{cad:null,reason:(d.listings||[]).length?(lists.length?'Out of stock':'No match'):'Not carried'};
+}
+async function priceCard(game,c,cond,force){
+  const k=pcKey(game,c,cond);
+  if(!force&&priceCache[k]&&Date.now()-priceCache[k].t<PC_TTL)return priceCache[k].r;
+  const [api,a401,af2f]=await Promise.all([
+    (game==='pkm'?apiPkmCard(c.name):apiMtgCard(c.name,c.foil)).catch(e=>({tcg:{cad:null,reason:'Error',err:e.message},cm:{cad:null,reason:'Error',err:e.message}})),
+    relayCard('401',c.name,game,c.foil,cond),
+    relayCard('f2f',c.name,game,c.foil,cond),
+  ]);
+  const r={'401':a401,f2f:af2f,tcg:api.tcg,cm:api.cm};
+  const relayDown=!settings.relay||['Relay unreachable','Relay error'].includes(a401.reason);
+  if(!relayDown&&api.tcg.reason!=='Error'){priceCache[k]={t:Date.now(),r};store.set('cpf.pc',priceCache)}
+  return r;
+}
+async function runPool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}}))}
+
+/* buying plan: merge boards, subtract cards you own, total each store and the cheapest mix */
+function buildPlan(deck,prices){
+  const own=ownedIndex(deck.id);
+  const skip=deck.status!=='owned'&&settings.skipOwned;
+  const groups=new Map();
+  for(const c of deck.cards){
+    if(c.board==='maybe')continue;
+    const k=norm(c.name)+'|'+(c.foil?1:0);
+    const g=groups.get(k)||{name:c.name,foil:c.foil,qty:0};g.qty+=c.qty;groups.set(k,g);
+  }
+  const usedOwn=new Map();
+  const lines=[...groups.values()].map(g=>{
+    const o=own.get(nameKey(g.name));
+    let ownedHere=0;
+    if(o){const left=o.qty-(usedOwn.get(nameKey(g.name))||0);ownedHere=Math.max(0,Math.min(left,g.qty));usedOwn.set(nameKey(g.name),(usedOwn.get(nameKey(g.name))||0)+ownedHere)}
+    return{...g,own:o||null,need:skip?g.qty-ownedHere:g.qty,p:prices[norm(g.name)+'|'+(g.foil?1:0)]||null};
+  }).sort((a,b)=>a.name.localeCompare(b.name));
+  const ship=settings.ship;
+  const single=STORES.map(s=>{
+    let total=0,cards=0;const missing=[];
+    for(const l of lines){if(l.need<=0)continue;const pr=l.p?.[s.id];if(pr?.cad!=null){total+=pr.cad*l.need;cards+=l.need}else missing.push(l)}
+    const shipping=cards?(+ship[s.id]||0):0;
+    return{id:s.id,name:s.name,sub:total,total:total+shipping,shipping,missing,cards};
+  });
+  const mixIds=settings.mix.filter(id=>SNAME[id]);
+  const buy={};const mixMissing=[];let mixSub=0;
+  for(const l of lines){
+    if(l.need<=0)continue;
+    let best=null;
+    for(const id of mixIds){const pr=l.p?.[id];if(pr?.cad!=null&&(!best||pr.cad<best.pr.cad))best={id,pr}}
+    if(!best){mixMissing.push(l);continue}
+    (buy[best.id]=buy[best.id]||[]).push({l,pr:best.pr});mixSub+=best.pr.cad*l.need;
+  }
+  const mixShip=Object.keys(buy).reduce((s,id)=>s+(+ship[id]||0),0);
+  const toBuy=lines.reduce((s,l)=>s+Math.max(0,l.need),0);
+  const owned=lines.reduce((s,l)=>s+(l.qty-Math.max(0,l.need)),0);
+  return{lines,single,mix:{ids:mixIds,buy,missing:mixMissing,sub:mixSub,shipping:mixShip,total:mixSub+mixShip},toBuy,owned,skip};
+}
+
+/* =================== search tab =================== */
 async function run(q){
   q=q.trim();if(!q)return;
   state.q=q;const my=++state.seq;
@@ -267,7 +511,6 @@ async function run(q){
   $('#errs').innerHTML=errs.map(e=>`<div class="err">${esc(e)}</div>`).join('');
   render();
 }
-
 function sorted(){
   let list=state.cards.slice();
   if(state.priced)list=list.filter(c=>c.main!=null);
@@ -278,7 +521,6 @@ function sorted(){
   else list.sort((a,b)=>a.name.localeCompare(b.name));
   return list;
 }
-
 function render(){
   const list=sorted();
   const shown=list.length,total=state.total||0;
@@ -286,47 +528,62 @@ function render(){
     ?(shown?`${shown} printing${shown>1?'s':''} for “${state.q}”`+(total>state.cards.length?` (top ${state.cards.length} of ${total.toLocaleString('en-CA')})`:''):`No cards found for “${state.q}”`)
     :'Search for a card to see prices';
   if(!shown){$('#grid').innerHTML=state.q?`<div class="empty">Nothing matched. Try a shorter name, check the spelling, or switch games.</div>`:'';return}
-  $('#grid').innerHTML=list.map((c,i)=>tile(c,i)).join('');
+  const own=ownedIndex();
+  $('#grid').innerHTML=list.map((c,i)=>tile(c,i,own)).join('');
   state.view=list;
 }
-
-function tile(c,i){
+function tile(c,i,own){
   const m=c.prices[0];
   const rest=c.prices.slice(1,4);
   const links=[...c.links.slice(0,2),...caLinks(c)];
+  const o=own.get(nameKey(c.name));
   return`<article class="card">
     <button class="art" data-i="${i}" aria-label="Show details for ${esc(c.name)}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</button>
     <div class="body">
       <h3>${esc(c.name)}</h3>
       <div class="meta"><span class="tag ${c.game}">${c.game==='pkm'?'Pokémon':'Magic'}</span>${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}</div>
+      ${o?`<span class="own">${esc(ownText(o))}</span>`:''}
       ${m?`<div class="price">${fmt(c.main)}<small>${esc(m.src)} ${esc(m.kind)} · ${esc(m.label)}</small></div>`:'<div class="none">No price listed</div>'}
       ${rest.length?`<ul class="more">${rest.map(p=>`<li><span>${esc(p.label)} <span class="meta">${esc(p.src)}</span></span><b>${fmt(toCad(p.val,p.cur))}</b></li>`).join('')}</ul>`:''}
       <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
     </div></article>`;
 }
-
+let dlgCard=null;
 function openCard(c){
+  dlgCard=c;
   const hasRange=c.prices.some(p=>p.detail);
   const rows=c.prices.map(p=>{
     const d=p.detail;
     const cells=d?Object.entries(d).filter(([,v])=>v!=null).map(([k,v])=>`${esc(k)} ${fmt(toCad(v,p.cur))}`).join(' · '):'';
     return`<tr><td>${esc(p.label)}<div class="meta">${esc(p.src)}</div></td><td><b>${fmt(toCad(p.val,p.cur))}</b><div class="meta">${p.cur==='usd'?'US$':'€'}${(+p.val).toFixed(2)}</div></td>${hasRange?`<td class="meta" style="text-align:left">${cells}</td>`:''}</tr>`}).join('');
   const links=[...c.links,...caLinks(c)];
+  const o=ownedIndex().get(nameKey(c.name));
+  const myDecks=decks.filter(d=>d.game===c.game);
   $('#dlgBody').innerHTML=`<div class="dl">
     <div>${c.imgL?`<img src="${url(c.imgL)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</div>
     <div>
       <h2>${esc(c.name)}</h2>
       <p class="meta"><span class="tag ${c.game}">${c.game==='pkm'?'Pokémon':'Magic'}</span>${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}${c.released?' · released '+esc(c.released):''}</p>
+      ${o?`<span class="own">${esc(ownText(o))}</span>`:''}
       ${c.prices.length?`<div class="scroll"><table><thead><tr><th>Version</th><th>CAD</th>${hasRange?'<th style="text-align:left">Range (CAD)</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="none">No marketplace price listed for this printing.</p>'}
       ${c.updated?`<p class="meta">Prices updated ${esc(c.updated)}</p>`:''}
       <p class="meta">Converted at 1 USD = ${state.fx.usd.toFixed(4)} CAD, 1 EUR = ${state.fx.eur.toFixed(4)} CAD.</p>
       <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
+      ${myDecks.length?`<div class="adddeck"><select id="addTo" aria-label="Deck">${myDecks.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select><button class="btn" type="button" id="addBtn">Add 1 to deck</button></div>`:''}
     </div></div>`;
   const dlg=$('#dlg');
   if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
 }
+$('#dlgBody').addEventListener('click',e=>{
+  if(e.target.id!=='addBtn'||!dlgCard)return;
+  const d=deckById($('#addTo').value);if(!d)return;
+  const ex=d.cards.find(c=>c.board==='main'&&norm(c.name)===norm(dlgCard.name)&&!c.foil);
+  if(ex)ex.qty++;else d.cards.push({name:dlgCard.name,qty:1,foil:false,board:'main'});
+  d.updated=Date.now();saveDecks();
+  const o=ownedIndex(d.id).get(nameKey(dlgCard.name));
+  toast(o?`Added to ${d.name}. Heads up: you already own ${o.qty}.`:`Added to ${d.name}`);
+});
 
-/* ---------- recent searches ---------- */
 const SUGGEST=['Charizard','Pikachu','Umbreon','Sol Ring','Black Lotus','The One Ring'];
 function addRecent(q){let r=store.get('cpf.recent',[]).filter(x=>x.toLowerCase()!==q.toLowerCase());r.unshift(q);store.set('cpf.recent',r.slice(0,8));chips()}
 function chips(){
@@ -335,7 +592,279 @@ function chips(){
   $('#chips').innerHTML=`<span class="note">${r.length?'Recent:':'Try:'}</span>`+items.map(x=>`<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join('');
 }
 
-/* ---------- wiring ---------- */
+/* =================== decks views =================== */
+const V=$('#viewDecks');
+const gameName=g=>g==='pkm'?'Pokémon':'Magic';
+const deckTotals=store.get('cpf.totals',{});
+
+function viewDeckList(){
+  const relayOk=!!settings.relay;
+  V.innerHTML=`
+    <div class="dhead"><h2>Your decks</h2><a class="btn" href="#new">New deck</a></div>
+    ${relayOk?'':`<div class="panel" style="background:var(--warn);border-color:transparent"><b>401 Games and Face to Face prices are off.</b> They need the small price relay set up once. See Settings below. TCGplayer and Cardmarket prices work now.</div>`}
+    ${decks.length?`<div class="decklist">${decks.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
+      const t=deckTotals[d.id];
+      return`<a class="dcard" href="#deck-${esc(d.id)}">
+        <h3>${esc(d.name)}</h3>
+        <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span> <span class="tag ${d.game}">${gameName(d.game)}</span></div>
+        <div class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</div>
+        ${t?`<div class="meta">Best price last check: <b style="color:var(--ink)">${fmt(t.total)}</b> (${esc(t.label)})</div>`:''}
+      </a>`}).join('')}</div>`
+    :`<div class="panel"><h3>No decks yet</h3><p>Paste a deck list to price it at 401 Games, Face to Face, TCGplayer and Cardmarket, and see whether one store or a mix is cheaper. Mark decks you own, and the app warns you before you buy those cards again.</p><a class="btn" href="#new">Add your first deck</a></div>`}
+    ${settingsPanel()}`;
+}
+
+function settingsPanel(){
+  const s=settings.ship;
+  return`<details class="panel" id="settings" style="margin-top:28px"><summary style="cursor:pointer;font-weight:700;min-height:32px">Settings, backup and how prices work</summary>
+    <h3 style="margin-top:14px">Canadian store prices</h3>
+    <p class="meta">401 Games and Face to Face don't let other sites read their prices directly, so the app asks a small relay you run for free on Cloudflare. Paste its address here. Setup steps are in the repo's worker folder.</p>
+    <div class="row"><input id="relay" class="field" style="flex:1;min-width:240px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin:0" placeholder="https://card-price-relay.yourname.workers.dev" value="${esc(settings.relay)}" autocomplete="off" aria-label="Relay address"><button class="btn" id="saveRelay" type="button">Save and test</button></div>
+    <p id="relayMsg" class="meta"></p>
+    <h3 style="margin-top:18px">Shipping per store</h3>
+    <p class="meta">Added once for every store you buy from, so a mix of stores pays shipping more than once. Leave at 0 to ignore shipping.</p>
+    <div class="row">${STORES.map(st=>`<label class="field" style="flex:1;min-width:130px">${esc(st.name)}<input type="number" inputmode="decimal" min="0" step="0.01" data-ship="${st.id}" value="${+s[st.id]||0}"></label>`).join('')}</div>
+    <h3 style="margin-top:6px">Backup</h3>
+    <p class="meta">Decks are saved in this browser on this device only. Export a backup now and then, and import it to move your decks to another device.</p>
+    <div class="row"><button class="btn alt" id="exp" type="button">Download backup</button><button class="btn alt" id="expCopy" type="button">Copy backup</button><label class="btn alt" style="cursor:pointer">Import backup<input type="file" id="imp" accept="application/json,.json,text/plain" hidden></label></div>
+    <h3 style="margin-top:18px">Pokémon API key</h3>
+    <p class="meta">The Pokémon price source allows about 1,000 lookups a day without a key. A deck uses one per unique card. For more, get a free key at pokemontcg.io.</p>
+    <div class="row"><input id="key" type="password" style="flex:1;min-width:220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px" placeholder="Optional API key" value="${esc(store.get('cpf.key',''))}" autocomplete="off" aria-label="Pokémon TCG API key"><button class="btn" id="saveKey" type="button">Save key</button></div>
+    <h3 style="margin-top:18px">How prices work</h3>
+    <p class="meta">401 Games and Face to Face: the cheapest in-stock copy in CAD, any printing, Near Mint unless you choose any condition. The stores don't show how many copies they have, so check quantities before ordering 4. TCGplayer and Cardmarket: market and trend averages for the cheapest printing, converted to CAD. Those are US and EU marketplaces, so expect extra shipping, duties and exchange fees. Foils marked *F* in a list are priced as foils.</p>
+  </details>`;
+}
+
+function viewEditor(id){
+  const d=id?deckById(id):null;
+  if(id&&!d){location.hash='#decks';return}
+  const game=d?.game||store.get('cpf.lastGame','mtg');
+  V.innerHTML=`
+    <div class="dhead"><h2>${d?'Edit deck':'New deck'}</h2><a class="btn alt" href="${d?'#deck-'+esc(d.id):'#decks'}">Cancel</a></div>
+    <form class="panel" id="edForm">
+      <label class="field">Deck name<input id="edName" required maxlength="80" value="${esc(d?.name||'')}" placeholder="e.g. Affinity"></label>
+      <div class="row" style="margin-bottom:12px">
+        <div class="seg" role="group" aria-label="Game"><button type="button" data-g="mtg" aria-pressed="${game==='mtg'}">Magic</button><button type="button" data-g="pkm" aria-pressed="${game==='pkm'}">Pokémon</button></div>
+        <div class="seg" role="group" aria-label="Status"><button type="button" data-s="planning" aria-pressed="${(d?.status||'planning')==='planning'}">Planning to buy</button><button type="button" data-s="owned" aria-pressed="${d?.status==='owned'}">I own this deck</button></div>
+      </div>
+      <label class="field">Deck list<textarea id="edList" spellcheck="false" placeholder="4 Ancient Den&#10;2x Arcbound Ravager&#10;Welding Jar&#10;&#10;Sideboard&#10;2 Torpor Orb">${esc(d?listText(d):'')}</textarea></label>
+      <p class="meta" id="edPreview">One card per line: “4 Name”, “4x Name” or just “Name” for one copy. A line saying Sideboard starts the sideboard. Set codes and *F* for foil are understood.</p>
+      <div class="row"><button class="btn" type="submit">Save deck</button></div>
+    </form>`;
+  let g=game,s=d?.status||'planning';
+  const prev=()=>{const cs=parseList($('#edList').value,g);const m=cs.filter(c=>c.board==='main').reduce((a,c)=>a+c.qty,0),sb=cs.filter(c=>c.board==='side').reduce((a,c)=>a+c.qty,0);
+    $('#edPreview').textContent=cs.length?`Read ${m} main-deck cards${sb?` and ${sb} sideboard cards`:''} (${cs.length} different lines).`:'One card per line: “4 Name”, “4x Name” or just “Name” for one copy. A line saying Sideboard starts the sideboard.'};
+  $('#edList').addEventListener('input',prev);if(d)prev();
+  V.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>{g=b.dataset.g;V.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));prev()}));
+  V.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{s=b.dataset.s;V.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
+  $('#edForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const cards=parseList($('#edList').value,g);
+    const name=$('#edName').value.trim();
+    if(!name){$('#edName').focus();return}
+    if(!cards.length){$('#edPreview').textContent='Paste at least one card.';return}
+    store.set('cpf.lastGame',g);
+    if(d){Object.assign(d,{name,game:g,status:s,cards,updated:Date.now()})}
+    else decks.push({id:newId(),name,game:g,status:s,cards,created:Date.now(),updated:Date.now()});
+    saveDecks();
+    location.hash='#deck-'+(d?d.id:decks[decks.length-1].id);
+  });
+}
+
+const deckPrices={};// id -> {key: result}
+let pricingRun=0;
+function viewDeck(id,autoPrice){
+  const d=deckById(id);
+  if(!d){location.hash='#decks';return}
+  const cond=settings.cond, mix=settings.mix;
+  const owned=d.status==='owned';
+  V.innerHTML=`
+    <div class="dhead"><div><h2>${esc(d.name)}</h2>
+      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span> <span class="tag ${d.game}">${gameName(d.game)}</span> <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
+      <div class="row"><a class="btn alt" href="#decks">All decks</a><a class="btn alt" href="#edit-${esc(d.id)}">Edit</a></div></div>
+    <div class="panel">
+      <div class="opts">
+        <div class="seg" role="group" aria-label="Condition"><button type="button" data-cond="nm" aria-pressed="${cond==='nm'}">Near Mint</button><button type="button" data-cond="any" aria-pressed="${cond==='any'}">Any condition</button></div>
+        ${owned?'':`<label><input type="checkbox" id="skipOwn" ${settings.skipOwned?'checked':''}> Skip cards I already own</label>`}
+        <span class="meta">Mix from:</span>${STORES.map(s=>`<label><input type="checkbox" data-mix="${s.id}" ${mix.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn gold" id="priceBtn" type="button">${deckPrices[d.id]?'Refresh prices':'Check prices'}</button>
+      <button class="btn alt" id="statusBtn" type="button">${owned?'Mark as planning':'Mark as owned'}</button></div>
+      <div id="progWrap" hidden><div class="prog"><i id="progBar"></i></div><div class="meta" id="progTxt"></div></div>
+    </div>
+    <div id="result"></div>
+    <div class="row" style="margin-top:28px"><button class="btn alt" id="copyList" type="button">Copy deck list</button><button class="btn danger" id="delBtn" type="button">Delete deck</button></div>`;
+
+  V.querySelectorAll('[data-cond]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.cond',b.dataset.cond);delete deckPrices[d.id];viewDeck(d.id,true)}));
+  $('#skipOwn')?.addEventListener('change',e=>{store.set('cpf.skipOwned',e.target.checked);showResult(d)});
+  V.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('change',()=>{store.set('cpf.mix',[...V.querySelectorAll('[data-mix]:checked')].map(x=>x.dataset.mix));showResult(d)}));
+  $('#priceBtn').addEventListener('click',()=>priceDeck(d,!!deckPrices[d.id]));
+  $('#statusBtn').addEventListener('click',()=>{d.status=owned?'planning':'owned';d.updated=Date.now();saveDecks();toast(d.status==='owned'?'Marked as owned. These cards now count as yours.':'Marked as planning');viewDeck(d.id)});
+  $('#copyList').addEventListener('click',()=>copy(listText(d)));
+  const del=$('#delBtn');
+  del.addEventListener('click',()=>{
+    if(del.dataset.arm){decks=decks.filter(x=>x.id!==d.id);delete deckTotals[d.id];store.set('cpf.totals',deckTotals);saveDecks();toast('Deck deleted');location.hash='#decks';return}
+    del.dataset.arm='1';del.textContent='Tap again to delete';setTimeout(()=>{if(del.isConnected){delete del.dataset.arm;del.textContent='Delete deck'}},4000);
+  });
+  if(deckPrices[d.id])showResult(d);
+  else if(autoPrice)priceDeck(d,false);
+  else showOwnedOnly(d);
+}
+
+function showOwnedOnly(d){
+  const own=ownedIndex(d.id);
+  const dup=d.cards.filter(c=>c.board!=='maybe'&&own.get(nameKey(c.name)));
+  $('#result').innerHTML=dup.length&&d.status!=='owned'
+    ?`<div class="panel" style="background:var(--warn);border-color:transparent"><b>You already own ${dup.length} of these cards.</b> ${dup.slice(0,8).map(c=>`${esc(c.name)} (${own.get(nameKey(c.name)).qty})`).join(', ')}${dup.length>8?'…':''}</div>`
+    :'';
+}
+
+async function priceDeck(d,force){
+  const my=++pricingRun;
+  const game=d.game,cond=settings.cond;
+  const uniq=new Map();
+  for(const c of d.cards){if(c.board==='maybe')continue;const k=norm(c.name)+'|'+(c.foil?1:0);if(!uniq.has(k))uniq.set(k,c)}
+  const items=[...uniq.entries()];
+  const res={};let done=0;
+  $('#progWrap').hidden=false;$('#priceBtn').disabled=true;
+  const tick=()=>{$('#progBar').style.width=(done/items.length*100)+'%';$('#progTxt').textContent=`Checking prices: ${done} of ${items.length} cards`};
+  tick();
+  await runPool(items,4,async([k,c])=>{
+    res[k]=await priceCard(game,c,cond,force);
+    done++;if(my===pricingRun&&$('#progTxt'))tick();
+  });
+  if(my!==pricingRun||!$('#result'))return;
+  deckPrices[d.id]=res;
+  $('#progWrap').hidden=true;$('#priceBtn').disabled=false;$('#priceBtn').textContent='Refresh prices';
+  showResult(d);
+}
+
+function showResult(d){
+  const res=deckPrices[d.id];if(!res){showOwnedOnly(d);return}
+  const P=buildPlan(d,res);
+  const owned=d.status==='owned';
+  const complete=P.single.filter(s=>!s.missing.length&&s.cards);
+  const bestSingle=complete.sort((a,b)=>a.total-b.total)[0]||null;
+  const rows=[...P.single.map(s=>({...s,kind:'single'})),{id:'mix',name:'Best mix',total:P.mix.total,sub:P.mix.sub,shipping:P.mix.shipping,missing:P.mix.missing,cards:1,kind:'mix'}];
+  const max=Math.max(...rows.map(r=>r.total),1);
+  const relayOff=!settings.relay;
+  let verdict='';
+  if(P.toBuy===0&&!owned)verdict=`<p class="verdict">You already own every card in this deck. Nothing to buy.</p>`;
+  else if(!owned){
+    const mixOk=!P.mix.missing.length&&P.mix.ids.length;
+    if(bestSingle&&mixOk){
+      const save=bestSingle.total-P.mix.total;
+      verdict=save>0.5
+        ?`<p class="verdict">Buying from a mix of stores saves <strong>${fmt(save)}</strong> over getting everything at ${esc(bestSingle.name)} (${fmt(bestSingle.total)}).</p>`
+        :`<p class="verdict"><strong>${esc(bestSingle.name)}</strong> is the best single place to buy everything, at ${fmt(bestSingle.total)}. Splitting the order doesn't save meaningfully.</p>`;
+    }else if(mixOk)verdict=`<p class="verdict">No single store has every card. A mix gets everything for <strong>${fmt(P.mix.total)}</strong>.</p>`;
+    else verdict=`<p class="verdict">${P.mix.missing.length} card${P.mix.missing.length>1?'s':''} couldn't be priced at the stores you chose to mix from.</p>`;
+  }else verdict=`<p class="verdict">This deck is worth about <strong>${fmt(Math.min(...P.single.filter(s=>s.cards).map(s=>s.total)))}</strong> at the cheapest complete store prices.</p>`;
+  const caBest=P.single.filter(s=>(s.id==='401'||s.id==='f2f')&&s.cards&&!s.missing.length).sort((a,b)=>a.total-b.total)[0];
+  if(!owned&&P.toBuy>0&&caBest&&caBest!==bestSingle)verdict+=`<p class="meta" style="margin:-6px 0 12px">Best Canadian store for the whole deck: <b style="color:var(--ink)">${esc(caBest.name)}, ${fmt(caBest.total)}</b>. TCGplayer and Cardmarket add cross-border shipping and possible duties.</p>`;
+  if(bestSingle||P.mix.total){deckTotals[d.id]={total:!P.mix.missing.length&&P.mix.ids.length?Math.min(P.mix.total,bestSingle?.total??Infinity):(bestSingle?.total??P.mix.total),label:!P.mix.missing.length&&(!bestSingle||P.mix.total<bestSingle.total)?'mix':bestSingle?.name||'mix',t:Date.now()};store.set('cpf.totals',deckTotals)}
+
+  const sumHtml=rows.map(r=>`<div class="srow ${r.kind==='mix'?'mix':''} ${bestSingle&&r.id===bestSingle.id?'best':''}">
+      <div class="nm">${r.kind==='mix'?`Best mix<div class="small">${P.mix.ids.map(i=>esc(SNAME[i])).join(' + ')||'no stores chosen'}</div>`:esc(r.name)}</div>
+      <div class="bar2"><i style="width:${r.cards?Math.max(2,r.total/max*100):0}%"></i></div>
+      <b>${r.cards?fmt(r.total):'—'}</b>
+      <div class="miss">${r.missing.length?`Missing ${r.missing.length} card${r.missing.length>1?'s':''}: ${r.missing.slice(0,4).map(l=>esc(l.name)).join(', ')}${r.missing.length>4?'…':''}`:(r.cards?'Has every card':'')}${r.shipping?` · includes ${fmt(r.shipping)} shipping`:''}${!r.cards&&(r.id==='401'||r.id==='f2f')&&relayOff?'Store prices not set up yet':''}</div>
+    </div>`).join('');
+
+  const shop=Object.entries(P.mix.buy).map(([id,items])=>{
+    const sub=items.reduce((s,x)=>s+x.pr.cad*x.l.need,0);
+    const txt=items.map(x=>`${x.l.need} ${x.l.name}`).join('\n');
+    return`<div class="panel"><h3>${esc(SNAME[id])}</h3><div class="meta">${items.reduce((s,x)=>s+x.l.need,0)} cards · ${fmt(sub)}${+settings.ship[id]?` + ${fmt(+settings.ship[id])} shipping`:''}</div>
+      <ul>${items.map(x=>`<li><span>${x.l.need} × ${x.pr.url?`<a href="${url(x.pr.url)}" target="_blank" rel="noopener">${esc(x.l.name)}</a>`:esc(x.l.name)}</span><span>${fmt(x.pr.cad)}</span></li>`).join('')}</ul>
+      <button class="btn alt" type="button" data-copy="${esc(txt)}">Copy this list</button></div>`;
+  }).join('');
+
+  const own=P.lines.filter(l=>l.own);
+  const ownHtml=own.length&&!owned?`<div class="panel" style="background:var(--warn);border-color:transparent"><b>You already own ${P.owned} of these cards.</b> ${P.skip?'They are left out of the totals.':'They are still counted in the totals (Skip cards I already own is off).'}<div class="meta" style="color:inherit;margin-top:4px">${own.map(l=>`${esc(l.name)}: ${esc(ownText(l.own))}`).join(' · ')}</div></div>`:'';
+
+  const cols=STORES;
+  const table=`<div class="panel"><h3>Card by card</h3><p class="meta">Price per copy in CAD. Green is the cheapest. ${P.skip&&!owned?'“Buy” is what you still need after the cards you own.':''}</p>
+    <div class="scroll"><table class="cards stack"><thead><tr><th>${owned?'Qty':'Buy'}</th><th>Card</th>${cols.map(s=>`<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
+    ${P.lines.map(l=>{
+      const vals=cols.map(s=>l.p?.[s.id]?.cad).filter(v=>v!=null);const low=vals.length?Math.min(...vals):null;
+      return`<tr><td data-l="${owned?'Qty':'Buy'}"><b>${l.need<l.qty&&!owned?`${l.need}<span class="small"> of ${l.qty}</span>`:l.qty}</b></td>
+        <td data-l="Card">${esc(l.name)}${l.foil?' <span class="tag">Foil</span>':''}${l.own&&!owned?`<div class="small">${esc(ownText(l.own))}</div>`:''}</td>
+        ${cols.map(s=>{const pr=l.p?.[s.id];
+          if(!pr||pr.cad==null)return`<td data-l="${esc(s.name)}"><span class="na">${esc(pr?.reason||'—')}</span></td>`;
+          return`<td data-l="${esc(s.name)}" class="${pr.cad===low?'low':''}">${pr.url?`<a href="${url(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.label||'')}">${fmt(pr.cad)}</a>`:`<span>${fmt(pr.cad)}</span>`}${pr.label&&(s.ca)?`<div class="small">${esc(pr.label.split(' · ').pop())}</div>`:''}</td>`}).join('')}
+      </tr>`}).join('')}
+    </tbody></table></div></div>`;
+
+  $('#result').innerHTML=`${ownHtml}
+    <div class="panel"><h3>${owned?'What this deck is worth':'Where to buy it'}</h3>${verdict}<div class="sum">${sumHtml}</div>
+    ${relayOff?`<p class="meta" style="margin-top:10px">401 Games and Face to Face need the price relay. Set it up in Decks → Settings.</p>`:''}</div>
+    ${!owned&&shop?`<h3 style="margin:22px 0 10px;font-size:21px">Shopping list for the best mix</h3><div class="shop">${shop}</div>`:''}
+    ${table}`;
+}
+V.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)copy(b.dataset.copy)});
+
+/* settings + backup events (delegated, since panels are re-rendered) */
+V.addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.id==='saveRelay'){
+    let v=$('#relay').value.trim().replace(/\/+$/,'');
+    if(v&&!/^https:\/\//.test(v))v='https://'+v.replace(/^http:\/\//,'');
+    store.set('cpf.relay',v);$('#relay').value=v;
+    const m=$('#relayMsg');
+    if(!v){m.textContent='Relay removed. Canadian store prices are off.';return}
+    m.textContent='Testing…';
+    try{const r=await fetch(v+'/health');const d=await r.json();m.textContent=d.ok?'Connected. 401 Games and Face to Face prices are on.':'The relay answered, but not as expected.'}
+    catch{m.textContent='Could not reach the relay. Check the address, and that this site is in the relay’s allowed list.'}
+    priceCache={};store.set('cpf.pc',{});
+  }
+  if(t.id==='saveKey'){store.set('cpf.key',$('#key').value.trim());toast('Key saved')}
+  if(t.id==='exp'||t.id==='expCopy'){
+    const data=JSON.stringify({app:'card-price-finder',version:1,exported:new Date().toISOString(),decks},null,1);
+    if(t.id==='expCopy'){copy(data);return}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=`card-decks-${new Date().toLocaleDateString('en-CA')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+    catch{copy(data)}
+  }
+});
+V.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.ship){const s=store.get('cpf.ship',{});s[t.dataset.ship]=Math.max(0,+t.value||0);store.set('cpf.ship',s)}
+  if(t.id==='imp'&&t.files[0]){
+    try{
+      const d=JSON.parse(await t.files[0].text());
+      const list=Array.isArray(d)?d:d.decks;
+      if(!Array.isArray(list))throw 0;
+      let n=0;
+      for(const x of list){
+        if(!x||!x.id||!x.name||!Array.isArray(x.cards))continue;
+        const clean={id:String(x.id),name:String(x.name).slice(0,80),game:x.game==='pkm'?'pkm':'mtg',status:x.status==='owned'?'owned':'planning',
+          cards:x.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name).slice(0,150),qty:Math.max(1,Math.min(999,parseInt(c.qty)||1)),foil:!!c.foil,board:['main','side','maybe'].includes(c.board)?c.board:'main'})),
+          created:+x.created||Date.now(),updated:+x.updated||Date.now()};
+        const i=decks.findIndex(y=>y.id===clean.id);
+        if(i>=0)decks[i]=clean;else decks.push(clean);n++;
+      }
+      saveDecks();toast(`Imported ${n} deck${n===1?'':'s'}`);route();
+    }catch{toast('That file is not a Card Price Finder backup')}
+  }
+});
+
+/* =================== routing =================== */
+function route(){
+  const h=location.hash.slice(1);
+  const decksView=h==='decks'||h==='new'||h.startsWith('deck-')||h.startsWith('edit-');
+  document.body.dataset.view=decksView?'decks':'search';
+  $('#viewSearch').hidden=decksView;V.hidden=!decksView;
+  $('#tabSearch').toggleAttribute('aria-current',!decksView);$('#tabDecks').toggleAttribute('aria-current',decksView);
+  if(!decksView){$('#tabSearch').setAttribute('aria-current','page');if(state.cards.length)render();return}
+  $('#tabDecks').setAttribute('aria-current','page');
+  if(h==='decks')viewDeckList();
+  else if(h==='new')viewEditor(null);
+  else if(h.startsWith('edit-'))viewEditor(h.slice(5));
+  else viewDeck(h.slice(5));
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+
+/* =================== wiring =================== */
 function setGame(g){state.game=g;store.set('cpf.game',g);document.querySelectorAll('.games button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.game===g)))}
 document.querySelectorAll('.games button').forEach(b=>b.addEventListener('click',()=>{setGame(b.dataset.game);if(state.q)run(state.q)}));
 $('#form').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();run($('#q').value)});
@@ -345,13 +874,11 @@ $('#priced').addEventListener('change',e=>{state.priced=e.target.checked;store.s
 $('#grid').addEventListener('click',e=>{const b=e.target.closest('button.art');if(b&&state.view)openCard(state.view[+b.dataset.i])});
 $('#close').addEventListener('click',()=>$('#dlg').close());
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
-$('#saveKey').addEventListener('click',()=>{const k=$('#key').value.trim();store.set('cpf.key',k);$('#keyMsg').textContent=k?'Key saved in this browser.':'Key removed.'});
 
 setGame(state.game);
 $('#sort').value=state.sort;
 $('#priced').checked=state.priced;
-$('#key').value=store.get('cpf.key','');
-chips();showFx();
+chips();showFx();route();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 loadFx().then(fx=>{state.fx=fx;showFx();if(state.cards.length){for(const c of state.cards){const m=c.prices[0];c.main=m?toCad(m.val,m.cur):null}render()}});
 }

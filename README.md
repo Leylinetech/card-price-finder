@@ -1,9 +1,13 @@
 # Card Price Finder
 
-Search Pokémon and Magic: The Gathering cards and see prices in Canadian dollars, with card images and links to TCGplayer, Cardmarket, 401 Games and Face to Face Games.
+A phone-friendly web app for Pokémon and Magic: The Gathering cards, with prices in Canadian dollars.
 
-- Magic data: Scryfall API
-- Pokémon data: Pokémon TCG API (pokemontcg.io)
-- Exchange rates: Frankfurter
+- **Search:** any card, every printing, with pictures, CAD prices and store links.
+- **Decks:** paste a deck list ("4 Name", "4x Name" or just "Name"), then compare buying the whole deck at 401 Games, Face to Face, TCGplayer or Cardmarket against the cheapest mix of stores, with shopping lists per store.
+- **Ownership:** mark decks you own; their cards are flagged (and can be skipped) when you price other decks or search.
 
-It's a static web app (installable on a phone via "Add to Home Screen"). No build step: `index.html` is the whole app.
+Data sources: Scryfall (Magic), Pokémon TCG API, Frankfurter (exchange rates), and 401 Games / Face to Face through the relay in [`worker/`](worker/README.md).
+
+Decks are stored in the browser on each device; use Decks → Settings → Download backup to keep a copy.
+
+No build step: `index.html` is the whole app.
