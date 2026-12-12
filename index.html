@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Card Prices">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#b80f2a">
+<title>Card price finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ef,#111113);--panel:light-dark(#ffffff,#1c1c20);--ink:light-dark(#18181b,#f3f3f4);--mute:light-dark(#5c5c64,#a4a4ad);--line:light-dark(#e3dfd8,#2f2f36);--red:#b80f2a;--red2:#8e0a1f;--gold:#f6b800;--link:light-dark(#1d4ed8,#8fb0ff);--chip:light-dark(#efece6,#26262c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,system-ui,sans-serif;margin:0;line-height:1.05}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+main.wrap{padding-bottom:env(safe-area-inset-bottom)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 0 26px}
+header h1{font-size:clamp(32px,6vw,48px);font-weight:800}
+header p{margin:6px 0 18px;opacity:.9;font-size:15px}
+.games{display:inline-flex;background:var(--red2);border-radius:999px;padding:4px;gap:4px;margin-bottom:14px}
+.games button{border:0;background:none;color:#fff;padding:0 18px;min-height:40px;border-radius:999px;cursor:pointer;font-weight:600}
+.games button[aria-pressed=true]{background:#fff;color:var(--red)}
+form.search{display:flex;gap:8px}
+form.search input{flex:1;min-height:52px;border:0;border-radius:12px;padding:0 16px;font-size:17px;background:#fff;color:#18181b}
+form.search button{min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--gold);color:#18181b;font-weight:700;cursor:pointer}
+.fx{margin-top:12px;font-size:13px;opacity:.9}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Card price finder</h1>
+    <p>Pokémon and Magic: The Gathering prices, converted to Canadian dollars.</p>
+    <div class="games" role="group" aria-label="Game">
+      <button type="button" data-game="both" aria-pressed="false">Both</button>
+      <button type="button" data-game="pkm" aria-pressed="false">Pokémon</button>
+      <button type="button" data-game="mtg" aria-pressed="false">Magic</button>
+    </div>
+    <form class="search" id="form" role="search">
+      <input id="q" type="search" placeholder="Card name, e.g. Charizard or Sol Ring" autocomplete="off" enterkeyhint="search" aria-label="Card name">
+      <button type="submit">Search</button>
+    </form>
+    <div class="fx" id="fx">Loading exchange rate…</div>
+  </div>
+</header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:16px 0}
+.bar .count{flex:1;font-weight:600}
+.bar select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 10px}
+.bar label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.bar input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:6px}
+.chips button{border:0;background:var(--chip);border-radius:999px;padding:0 14px;min-height:36px;cursor:pointer;font-size:14px}
+.note{font-size:14px;color:var(--mute);padding:4px 0}
+.err{background:light-dark(#fde8eb,#3a1218);border-radius:10px;padding:10px 14px;margin:6px 0;font-size:14px}
+</style>
+<main class="wrap">
+  <div class="bar">
+    <div class="count" id="count" aria-live="polite">Search for a card to see prices</div>
+    <select id="sort" aria-label="Sort">
+      <option value="price-desc">Price: high to low</option>
+      <option value="price-asc">Price: low to high</option>
+      <option value="new">Newest set first</option>
+      <option value="name">Name A–Z</option>
+    </select>
+    <label><input type="checkbox" id="priced"> Only cards with a price</label>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="errs"></div>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;padding:8px 0 40px}
+@media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card .art{display:block;width:100%;border:0;padding:10px 10px 0;background:none;cursor:zoom-in}
+.card img,.ph{width:100%;aspect-ratio:63/88;border-radius:10px;object-fit:cover;display:block;background:var(--chip)}
+.card .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.card h3{font-size:17px;font-weight:600;line-height:1.2}
+.meta{font-size:13px;color:var(--mute)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--chip);color:var(--ink)}
+.tag.pkm{background:#ffe27a;color:#3b2f00}.tag.mtg{background:#2b2b33;color:#fff}
+.price{font-family:Rubik,Inter,sans-serif;font-size:26px;font-weight:800;margin-top:6px;line-height:1.1}
+.price small{display:block;font-family:Inter,sans-serif;font-size:12px;font-weight:500;color:var(--mute)}
+.none{font-size:15px;color:var(--mute);margin-top:6px}
+.more{list-style:none;margin:4px 0 0;padding:0;font-size:13px}
+.more li{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:3px 0}
+.more b{font-weight:600}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:10px}
+.links a{font-size:13px;font-weight:600;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:0 9px;min-height:32px;display:inline-flex;align-items:center}
+.links a.ca{border-color:var(--red);color:var(--red)}
+@media(prefers-color-scheme:dark){.links a.ca{color:#ff8a9b;border-color:#ff8a9b}}
+.skel{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
+</style>
+  <div class="grid" id="grid"></div>
+
+<style>
+details.set{border-top:1px solid var(--line);padding:16px 0 40px;font-size:14px;color:var(--mute)}
+details.set summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center}
+details.set .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+details.set input{flex:1;min-width:220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px}
+details.set button{min-height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--red);color:#fff;font-weight:600;cursor:pointer}
+</style>
+  <details class="set">
+    <summary>Settings and how prices work</summary>
+    <p>Magic prices come from Scryfall (TCGplayer in USD, Cardmarket in EUR). Pokémon prices come from the Pokémon TCG API (TCGplayer market in USD, Cardmarket trend in EUR). Both are converted to CAD with the latest daily exchange rate. They are US and EU marketplace prices, not Canadian shelf prices, so use the 401 Games and Face to Face links (red) to check what Canadian stores are charging.</p>
+    <p>The Pokémon API allows about 1,000 searches a day without a key. For more, get a free key at pokemontcg.io and paste it here. It is saved in this browser only.</p>
+    <div class="row">
+      <input id="key" type="password" placeholder="Pokémon TCG API key (optional)" autocomplete="off" aria-label="Pokémon TCG API key">
+      <button type="button" id="saveKey">Save key</button>
+    </div>
+    <div id="keyMsg"></div>
+  </details>
+</main>
+
+<style>
+dialog{border:0;border-radius:18px;padding:0;max-width:min(860px,94vw);width:100%;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.6)}
+.dl{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px;padding:20px}
+@media(max-width:640px){.dl{grid-template-columns:1fr}.dl img{max-width:300px;margin:0 auto}}
+.dl img{width:100%;border-radius:14px;display:block}
+.dl h2{font-size:28px;font-weight:800;padding-right:40px}
+.close{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:var(--chip);font-size:22px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}
+th,td{text-align:right;padding:6px 6px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mute);font-size:12px}
+.scroll{overflow-x:auto}
+</style>
+<dialog id="dlg" aria-label="Card details"><button class="close" id="close" aria-label="Close">×</button><div id="dlgBody"></div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const url=u=>typeof u==='string'&&u.startsWith('https://')?esc(u):'';
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const money=new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'});
+const fmt=n=>n==null||isNaN(n)?'—':money.format(n);
+
+const state={game:store.get('cpf.game','both'),sort:store.get('cpf.sort','price-desc'),priced:store.get('cpf.priced',false),cards:[],fx:{usd:1.38,eur:1.6,date:'estimate',live:false},q:'',seq:0};
+
+/* ---------- exchange rate ---------- */
+async function loadFx(){
+  const cached=store.get('cpf.fx',null);
+  if(cached&&Date.now()-cached.t<6*3600e3) return cached;
+  const tries=[
+    async()=>{const r=await fetch('https://api.frankfurter.dev/v2/rates?base=USD&quotes=CAD,EUR');if(!r.ok)throw 0;const d=await r.json();
+      const rows=Array.isArray(d)?d:Object.entries(d.rates||{}).map(([quote,rate])=>({quote,rate,date:d.date}));
+      const m={};let date='';for(const x of rows){m[x.quote]=x.rate;date=x.date||date}
+      if(!m.CAD||!m.EUR)throw 0;return{usd:m.CAD,eur:m.CAD/m.EUR,date}},
+    async()=>{const r=await fetch('https://api.frankfurter.app/latest?from=USD&to=CAD,EUR');if(!r.ok)throw 0;const d=await r.json();
+      if(!d.rates?.CAD||!d.rates?.EUR)throw 0;return{usd:d.rates.CAD,eur:d.rates.CAD/d.rates.EUR,date:d.date}}
+  ];
+  for(const t of tries){try{const fx={...(await t()),live:true,t:Date.now()};store.set('cpf.fx',fx);return fx}catch{}}
+  return cached||{usd:1.38,eur:1.6,date:'estimate',live:false,t:0};
+}
+function showFx(){
+  const f=state.fx;
+  $('#fx').textContent=f.live||f.t
+    ?`1 USD = ${f.usd.toFixed(4)} CAD · 1 EUR = ${f.eur.toFixed(4)} CAD · rates from ${f.date}`
+    :'Could not load today’s rate, using an estimate (1 USD ≈ 1.38 CAD, 1 EUR ≈ 1.60 CAD)';
+}
+const toCad=(v,cur)=>v==null||v===''?null:+v*(cur==='eur'?state.fx.eur:state.fx.usd);
+
+/* ---------- Pokémon (pokemontcg.io) ---------- */
+const PVAR={normal:'Normal',holofoil:'Holofoil',reverseHolofoil:'Reverse holo','1stEditionHolofoil':'1st Edition holo','1stEditionNormal':'1st Edition',unlimitedHolofoil:'Unlimited holo',unlimited:'Unlimited'};
+async function searchPokemon(q){
+  const t=q.replace(/["\\]/g,'').trim();
+  const query=/\s/.test(t)?`name:"${t}"`:`name:${t}*`;
+  const u='https://api.pokemontcg.io/v2/cards?'+new URLSearchParams({q:query,pageSize:'60',orderBy:'-set.releaseDate',select:'id,name,number,rarity,set,images,tcgplayer,cardmarket'});
+  const key=store.get('cpf.key','');
+  /* this API often returns 500/502 on the first try, so retry a few times */
+  let r=null;
+  for(let a=0;a<8;a++){
+    try{r=await fetch(u,key?{headers:{'X-Api-Key':key}}:{})}catch{r=null}
+    if(r&&(r.ok||(r.status>=400&&r.status<500)))break;
+    await new Promise(ok=>setTimeout(ok,Math.min(250*(a+1),1200)));
+  }
+  if(r?.status===429)throw new Error('Pokémon: daily search limit reached. Add a free API key in Settings at the bottom.');
+  if(!r?.ok)throw new Error('Pokémon: the price service is not responding right now ('+(r?.status||'network error')+'). Try again in a moment.');
+  const d=await r.json();
+  return{cards:(d.data||[]).map(normPokemon),total:d.totalCount||0};
+}
+function normPokemon(c){
+  const prices=[];
+  for(const[k,v]of Object.entries(c.tcgplayer?.prices||{})){
+    const val=v.market??v.mid??v.low;
+    if(val!=null)prices.push({label:PVAR[k]||k,src:'TCGplayer',kind:v.market!=null?'market':'mid',cur:'usd',val,detail:{Low:v.low,Mid:v.mid,Market:v.market,High:v.high}});
+  }
+  prices.sort((a,b)=>b.val-a.val);
+  const cm=c.cardmarket?.prices;
+  if(cm){const v=cm.trendPrice??cm.averageSellPrice;if(v)prices.push({label:'All versions',src:'Cardmarket',kind:'trend',cur:'eur',val:v,detail:{Low:cm.lowPrice,Average:cm.averageSellPrice,Trend:cm.trendPrice}})}
+  const s=c.set||{};
+  return{game:'pkm',id:'p'+c.id,name:c.name,set:s.name,number:c.number+(s.printedTotal?'/'+s.printedTotal:''),rarity:c.rarity,released:(s.releaseDate||'').replaceAll('/','-'),
+    img:c.images?.small,imgL:c.images?.large||c.images?.small,prices,updated:c.tcgplayer?.updatedAt||c.cardmarket?.updatedAt||'',
+    links:[c.tcgplayer?.url&&{label:'TCGplayer',url:c.tcgplayer.url},c.cardmarket?.url&&{label:'Cardmarket',url:c.cardmarket.url}].filter(Boolean)};
+}
+
+/* ---------- Magic (Scryfall) ---------- */
+async function scry(q){
+  const u='https://api.scryfall.com/cards/search?'+new URLSearchParams({q,unique:'prints',order:'released',dir:'desc'});
+  const r=await fetch(u,{headers:{Accept:'application/json'}});
+  const d=await r.json().catch(()=>({}));
+  if(r.status===404)return null;
+  if(!r.ok||d.object==='error')throw new Error('Magic: '+(d.details||'Scryfall returned an error ('+r.status+').'));
+  return{cards:(d.data||[]).slice(0,100).map(normMagic),total:d.total_cards||0};
+}
+async function searchMagic(q){
+  q=q.trim();
+  /* plain names: try the exact card first so "Sol Ring" doesn't pull in "Searing Soloist" */
+  const plain=!/[:!"=<>()]/.test(q);
+  const exact=plain?await scry('!"'+q+'"'):null;
+  return exact||await scry(q)||{cards:[],total:0};
+}
+function normMagic(c){
+  const p=c.prices||{},prices=[];
+  [['usd','Regular','usd','TCGplayer'],['usd_foil','Foil','usd','TCGplayer'],['usd_etched','Etched foil','usd','TCGplayer'],['eur','Regular','eur','Cardmarket'],['eur_foil','Foil','eur','Cardmarket']]
+    .forEach(([k,label,cur,src])=>{if(p[k])prices.push({label,src,kind:'market',cur,val:+p[k]})});
+  const im=c.image_uris||c.card_faces?.[0]?.image_uris||{};
+  const pu=c.purchase_uris||{};
+  return{game:'mtg',id:'m'+c.id,name:c.name,set:c.set_name,number:c.collector_number,rarity:c.rarity?c.rarity[0].toUpperCase()+c.rarity.slice(1):'',released:c.released_at||'',
+    img:im.normal||im.small,imgL:im.large||im.normal,prices,updated:'',
+    links:[pu.tcgplayer&&{label:'TCGplayer',url:pu.tcgplayer},pu.cardmarket&&{label:'Cardmarket',url:pu.cardmarket},c.scryfall_uri&&{label:'Scryfall',url:c.scryfall_uri}].filter(Boolean)};
+}
+
+/* ---------- Canadian store search links ---------- */
+const caLinks=c=>[
+  {label:'401 Games',url:'https://store.401games.ca/search?q='+encodeURIComponent(c.name),ca:true},
+  {label:'Face to Face',url:'https://www.facetofacegames.com/search?q='+encodeURIComponent(c.name),ca:true}
+];
+
+/* ---------- search ---------- */
+async function run(q){
+  q=q.trim();if(!q)return;
+  state.q=q;const my=++state.seq;
+  addRecent(q);
+  $('#errs').innerHTML='';
+  $('#count').textContent='Searching…';
+  $('#grid').innerHTML=Array.from({length:8},()=>'<div class="card skel"><div class="art"><div class="ph"></div></div><div class="body"><div class="meta">&nbsp;</div></div></div>').join('');
+  const jobs=[];
+  if(state.game!=='mtg')jobs.push(searchPokemon(q));
+  if(state.game!=='pkm')jobs.push(searchMagic(q));
+  const res=await Promise.allSettled(jobs);
+  if(my!==state.seq)return;
+  const cards=[],errs=[];let total=0;
+  for(const r of res){if(r.status==='fulfilled'){cards.push(...r.value.cards);total+=r.value.total}else errs.push(r.reason?.message||'A search failed. Check your connection.')}
+  for(const c of cards){const m=c.prices[0];c.main=m?toCad(m.val,m.cur):null}
+  state.cards=cards;state.total=total;
+  $('#errs').innerHTML=errs.map(e=>`<div class="err">${esc(e)}</div>`).join('');
+  render();
+}
+
+function sorted(){
+  let list=state.cards.slice();
+  if(state.priced)list=list.filter(c=>c.main!=null);
+  const s=state.sort,np=x=>x==null?-1:x;
+  if(s==='price-desc')list.sort((a,b)=>np(b.main)-np(a.main));
+  else if(s==='price-asc')list.sort((a,b)=>(a.main??1e12)-(b.main??1e12));
+  else if(s==='new')list.sort((a,b)=>(b.released||'').localeCompare(a.released||''));
+  else list.sort((a,b)=>a.name.localeCompare(b.name));
+  return list;
+}
+
+function render(){
+  const list=sorted();
+  const shown=list.length,total=state.total||0;
+  $('#count').textContent=state.q
+    ?(shown?`${shown} printing${shown>1?'s':''} for “${state.q}”`+(total>state.cards.length?` (top ${state.cards.length} of ${total.toLocaleString('en-CA')})`:''):`No cards found for “${state.q}”`)
+    :'Search for a card to see prices';
+  if(!shown){$('#grid').innerHTML=state.q?`<div class="empty">Nothing matched. Try a shorter name, check the spelling, or switch games.</div>`:'';return}
+  $('#grid').innerHTML=list.map((c,i)=>tile(c,i)).join('');
+  state.view=list;
+}
+
+function tile(c,i){
+  const m=c.prices[0];
+  const rest=c.prices.slice(1,4);
+  const links=[...c.links.slice(0,2),...caLinks(c)];
+  return`<article class="card">
+    <button class="art" data-i="${i}" aria-label="Show details for ${esc(c.name)}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</button>
+    <div class="body">
+      <h3>${esc(c.name)}</h3>
+      <div class="meta"><span class="tag ${c.game}">${c.game==='pkm'?'Pokémon':'Magic'}</span>${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}</div>
+      ${m?`<div class="price">${fmt(c.main)}<small>${esc(m.src)} ${esc(m.kind)} · ${esc(m.label)}</small></div>`:'<div class="none">No price listed</div>'}
+      ${rest.length?`<ul class="more">${rest.map(p=>`<li><span>${esc(p.label)} <span class="meta">${esc(p.src)}</span></span><b>${fmt(toCad(p.val,p.cur))}</b></li>`).join('')}</ul>`:''}
+      <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
+    </div></article>`;
+}
+
+function openCard(c){
+  const hasRange=c.prices.some(p=>p.detail);
+  const rows=c.prices.map(p=>{
+    const d=p.detail;
+    const cells=d?Object.entries(d).filter(([,v])=>v!=null).map(([k,v])=>`${esc(k)} ${fmt(toCad(v,p.cur))}`).join(' · '):'';
+    return`<tr><td>${esc(p.label)}<div class="meta">${esc(p.src)}</div></td><td><b>${fmt(toCad(p.val,p.cur))}</b><div class="meta">${p.cur==='usd'?'US$':'€'}${(+p.val).toFixed(2)}</div></td>${hasRange?`<td class="meta" style="text-align:left">${cells}</td>`:''}</tr>`}).join('');
+  const links=[...c.links,...caLinks(c)];
+  $('#dlgBody').innerHTML=`<div class="dl">
+    <div>${c.imgL?`<img src="${url(c.imgL)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</div>
+    <div>
+      <h2>${esc(c.name)}</h2>
+      <p class="meta"><span class="tag ${c.game}">${c.game==='pkm'?'Pokémon':'Magic'}</span>${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}${c.released?' · released '+esc(c.released):''}</p>
+      ${c.prices.length?`<div class="scroll"><table><thead><tr><th>Version</th><th>CAD</th>${hasRange?'<th style="text-align:left">Range (CAD)</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="none">No marketplace price listed for this printing.</p>'}
+      ${c.updated?`<p class="meta">Prices updated ${esc(c.updated)}</p>`:''}
+      <p class="meta">Converted at 1 USD = ${state.fx.usd.toFixed(4)} CAD, 1 EUR = ${state.fx.eur.toFixed(4)} CAD.</p>
+      <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
+    </div></div>`;
+  const dlg=$('#dlg');
+  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+}
+
+/* ---------- recent searches ---------- */
+const SUGGEST=['Charizard','Pikachu','Umbreon','Sol Ring','Black Lotus','The One Ring'];
+function addRecent(q){let r=store.get('cpf.recent',[]).filter(x=>x.toLowerCase()!==q.toLowerCase());r.unshift(q);store.set('cpf.recent',r.slice(0,8));chips()}
+function chips(){
+  const r=store.get('cpf.recent',[]);
+  const items=r.length?r:SUGGEST;
+  $('#chips').innerHTML=`<span class="note">${r.length?'Recent:':'Try:'}</span>`+items.map(x=>`<button type="button" data-q="${esc(x)}">${esc(x)}</button>`).join('');
+}
+
+/* ---------- wiring ---------- */
+function setGame(g){state.game=g;store.set('cpf.game',g);document.querySelectorAll('.games button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.game===g)))}
+document.querySelectorAll('.games button').forEach(b=>b.addEventListener('click',()=>{setGame(b.dataset.game);if(state.q)run(state.q)}));
+$('#form').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();run($('#q').value)});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(b){$('#q').value=b.dataset.q;run(b.dataset.q)}});
+$('#sort').addEventListener('change',e=>{state.sort=e.target.value;store.set('cpf.sort',state.sort);render()});
+$('#priced').addEventListener('change',e=>{state.priced=e.target.checked;store.set('cpf.priced',state.priced);render()});
+$('#grid').addEventListener('click',e=>{const b=e.target.closest('button.art');if(b&&state.view)openCard(state.view[+b.dataset.i])});
+$('#close').addEventListener('click',()=>$('#dlg').close());
+$('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
+$('#saveKey').addEventListener('click',()=>{const k=$('#key').value.trim();store.set('cpf.key',k);$('#keyMsg').textContent=k?'Key saved in this browser.':'Key removed.'});
+
+setGame(state.game);
+$('#sort').value=state.sort;
+$('#priced').checked=state.priced;
+$('#key').value=store.get('cpf.key','');
+chips();showFx();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+loadFx().then(fx=>{state.fx=fx;showFx();if(state.cards.length){for(const c of state.cards){const m=c.prices[0];c.main=m?toCad(m.val,m.cur):null}render()}});
+}
+</script>
+</body>
+</html>
