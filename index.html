@@ -1138,7 +1138,7 @@ const META_FMTS=['standard','pioneer','modern','legacy','vintage','pauper'];
 let pendingQuote=null;
 const metaMem={};
 async function fetchMeta(fmt,force){
-  const k='cpf.meta.'+fmt,c=store.get(k,null);
+  const k='cpf.meta60.'+fmt,c=store.get(k,null);
   if(!force&&c&&Date.now()-c.t<6*3600e3)return c.d;
   const r=await fetch(settings.relay+'/meta?'+new URLSearchParams({format:fmt}));
   const d=await r.json().catch(()=>({}));
@@ -1167,7 +1167,7 @@ async function viewMeta(fmt){
   }
   if(location.hash!=='#meta-'+fmt&&location.hash!=='#meta')return;
   metaMem[fmt]=d;
-  if(!d.archetypes?.length){body.innerHTML=`<div class="panel">No ${esc(FNAME[fmt])} decklists with archetypes were published on TopDeck.gg in the last ${d.days||30} days. Try another format.</div>`;return}
+  if(!d.archetypes?.length){body.innerHTML=`<div class="panel">No ${esc(FNAME[fmt])} decklists with archetypes were published on TopDeck.gg in the last ${d.days||60} days. Try another format.</div>`;return}
   const own=ownedIndex();
   const ownedOf=cards=>{const used=new Map();let have=0,total=0;for(const c of cards){total+=c.qty;const k=nameKey(c.name),o=own.get(k);if(!o)continue;const left=o.qty-(used.get(k)||0);const t=Math.max(0,Math.min(left,c.qty));have+=t;used.set(k,(used.get(k)||0)+t)}return{have,total}};
   const max=Math.max(...d.archetypes.map(a=>a.share));

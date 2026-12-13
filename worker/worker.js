@@ -81,7 +81,7 @@ async function meta(url, env, ctx, cors) {
   if (!env.TOPDECK_KEY) return json({ error: 'Meta decks are not set up on this relay (no TOPDECK_KEY)' }, cors, 501);
   const fmt = META_FORMATS[(url.searchParams.get('format') || '').toLowerCase()];
   if (!fmt) return json({ error: 'Unknown format' }, cors, 400);
-  const days = Math.min(90, Math.max(7, parseInt(url.searchParams.get('days')) || 30));
+  const days = Math.min(90, Math.max(7, parseInt(url.searchParams.get('days')) || 60));
   const cacheKey = new Request(`https://relay.cache/meta?format=${fmt}&days=${days}`);
   const hit = await caches.default.match(cacheKey);
   if (hit) return json(await hit.json(), { ...cors, 'X-Cache': 'HIT' });
@@ -90,7 +90,7 @@ async function meta(url, env, ctx, cors) {
   const r = await fetch('https://topdeck.gg/api/v2/tournaments', {
     method: 'POST',
     headers: { Authorization: env.TOPDECK_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ game: 'Magic: The Gathering', format: fmt, last: days, participantMin: 8, columns: ['name', 'decklist', 'wins', 'losses', 'draws'] }),
+    body: JSON.stringify({ game: 'Magic: The Gathering', format: fmt, last: days, participantMin: 4, columns: ['name', 'decklist', 'wins', 'losses', 'draws'] }),
   });
   if (r.status === 401 || r.status === 403) return json({ error: 'TopDeck.gg rejected the API key' }, cors, 502);
   if (r.status === 429) return json({ error: 'TopDeck.gg is busy, try again in a minute' }, cors, 503);
