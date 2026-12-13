@@ -1,0 +1,12 @@
+# Cloudflare deploys this Worker automatically from GitHub (Workers Builds).
+# The name must match the Worker's name in the Cloudflare dashboard.
+name = "manaledger-relay"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+# Deck and binder database. Secrets (SYNC_KEY, TOPDECK_KEY) live in the dashboard and are not stored here.
+[[d1_databases]]
+binding = "DB"
+database_name = "manaledger-decks"
+database_id = "66e97a73-5b08-429e-a32d-748ebefcb986"

@@ -67,3 +67,12 @@ You can browse it any time in the dashboard under **D1 → manaledger-decks → 
 > **Updating the relay:** whenever `worker.js` changes, open the Worker → **Edit code**, paste the new file over the old code and **Deploy**. Your database, secrets and bindings stay as they are.
 >
 > Already set up a Worker under an older name (like `card-price-relay`)? It works the same; just paste the new `worker.js` over the old code and deploy.
+
+
+## Automatic updates from GitHub
+
+`wrangler.toml` in this folder lets Cloudflare redeploy the relay whenever `worker.js` changes on GitHub, so nothing has to be pasted by hand.
+
+One-time setup: in Cloudflare open **Workers & Pages → manaledger-relay → Settings → Builds → Connect**, choose the `Leylinetech/manaledger` repository, branch `main`, and set the **root directory** to `worker`. Leave the deploy command as `npx wrangler deploy`.
+
+The database binding is declared in `wrangler.toml`. The `SYNC_KEY` and `TOPDECK_KEY` secrets stay in the Cloudflare dashboard and are not in this repository.
