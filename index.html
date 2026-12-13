@@ -35,7 +35,7 @@ a{color:var(--link)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body data-view="search">
+<body data-view="decks">
 
 <style>
 header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
@@ -57,19 +57,10 @@ body[data-view=decks] #searchbox,body[data-view=binder] #searchbox{display:none}
       <h1><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="7" width="19" height="27" rx="4" transform="rotate(-12 15 20)" fill="#fff" opacity=".35"/><rect x="15" y="6" width="19" height="27" rx="4" transform="rotate(9 24 20)" fill="#f6b800"/><path d="M24.5 13.5l2 4.6 4.6 2-4.6 2-2 4.6-2-4.6-4.6-2 4.6-2z" transform="rotate(9 24 20)" fill="#8e0a1f"/></svg>ManaLedger</h1>
       <nav class="tabs" aria-label="Sections">
         <span class="ind" aria-hidden="true"></span>
-        <a href="#search" id="tabSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span></a>
         <a href="#decks" id="tabDecks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v13"/></svg><span>Decks</span></a>
         <a href="#binder" id="tabBinder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v18M12 8h4M12 12h4"/></svg><span>Binder</span></a>
       </nav>
     </div>
-    <div id="searchbox">
-      <p>Search Magic cards, compare prices in Canadian dollars, and keep your deck lists.</p>
-      <form class="search" id="form" role="search">
-        <input id="q" type="search" placeholder="Card name, e.g. Sol Ring or Lightning Bolt" autocomplete="off" enterkeyhint="search" aria-label="Card name">
-        <button type="submit">Search</button>
-      </form>
-    </div>
-    <div class="fx" id="fx">Loading exchange rate…</div>
   </div>
 </header>
 
@@ -105,11 +96,12 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 @keyframes pulse{50%{opacity:.5}}
 .empty{text-align:center;color:var(--mute);padding:48px 16px}
 </style>
-<main class="wrap" id="viewSearch">
-  <div class="bar" style="flex-wrap:nowrap">
-    <div class="count" id="count" aria-live="polite">Search for a card to see prices</div>
+<main class="wrap" id="viewSearch" hidden>
+  <div class="dhead"><div style="display:flex;gap:10px;align-items:flex-start"><a class="ibtn sm" href="#decks" aria-label="Back to decks">‹</a><div><h2>Cards</h2><div class="meta count" id="count" aria-live="polite" style="margin-top:4px">Search for a card to see prices</div></div></div></div>
+  <form class="sbar" id="form" role="search">
+    <div class="sug-wrap"><input id="q" type="search" placeholder="Search any card" autocomplete="off" enterkeyhint="search" aria-label="Card name"></div>
     <button type="button" class="ibtn" data-opt="sOpt" aria-controls="sOpt" aria-expanded="false" aria-label="Sort and options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
-  </div>
+  </form>
   <div class="panel opt" id="sOpt" hidden>
     <div class="opts">
       <label>Add cards to <select id="addTarget" aria-label="Add cards to"></select></label>
@@ -125,6 +117,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
   <div class="chips" id="chips"></div>
   <div id="errs"></div>
   <div class="grid" id="grid"></div>
+  <div class="fx" id="fx">Loading exchange rate…</div>
 </main>
 
 <style>
@@ -593,7 +586,7 @@ header p{font-weight:200;letter-spacing:-.02em;font-size:clamp(24px,5vw,34px);li
 h2{font-weight:200!important;letter-spacing:-.035em}
 .dcard h3{font-size:22px}
 .price,.srow b,.qstep b,.bsum b,.lrow .qq,.binrow b,.verdict strong,.vchip,[data-money]{font-weight:300!important;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.price{font-size:38px;font-weight:200!important}
+.price{font-size:clamp(24px,6.6vw,34px);font-weight:300!important}
 .bsum b{font-size:28px;font-weight:200!important}
 .price small,.meta,.fx,label,.cgroup h3 small,.vcol h3 small{letter-spacing:.01em}
 .cgroup h3,.vcol h3{font-size:13px!important;font-weight:500!important;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
@@ -620,6 +613,16 @@ dialog{border-radius:6px;border-color:var(--line)}
 .srow .bar2{height:2px}
 .prog{height:2px}
 a{text-underline-offset:3px}
+
+/* one home page: the card results sit under Decks */
+body[data-view=search] header{padding-bottom:14px;border-bottom:1px solid var(--line)}
+.fx{margin:28px 0 0;font-size:12px;color:var(--mute)}
+form.sbar{margin:10px 0 12px}
+.allcards{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;margin:0 0 14px;padding:0 14px;background:none;border:1px solid var(--line);border-radius:4px;color:var(--ink);font:inherit;font-size:15px;cursor:pointer;text-align:left}
+.allcards span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(hover:hover){.allcards:hover{border-color:rgb(255 255 255/.5)}}
+#viewSearch .chips{margin:0 0 14px}
+@media(max-width:720px){nav.tabs a{flex:1}}
 
 /* calmer motion */
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
@@ -1368,7 +1371,8 @@ function viewDeckList(){
   const relayOk=!!settings.relay;
   V.innerHTML=`
     <div class="dhead"><h2>Decks</h2><div class="row" style="flex-wrap:nowrap"><a class="btn alt" href="#meta">Meta</a><a class="btn" href="#new">+ New</a></div></div>
-    ${realDecks().length?`<div class="sbar"><div class="sug-wrap"><input id="deckQ" type="search" placeholder="Search your decks" aria-label="Search your decks" value="${esc(deckQ)}" autocomplete="off"></div>${optBtn('dlOpt','Filters and settings')}</div>`:''}
+    <form class="sbar" id="deckForm" role="search"><div class="sug-wrap"><input id="deckQ" type="search" placeholder="Search your decks or any card" aria-label="Search your decks or any card" value="${esc(deckQ)}" autocomplete="off" enterkeyhint="search"></div>${optBtn('dlOpt','Filters and settings')}</form>
+    ${deckQ.trim()?`<button type="button" class="allcards" id="allCards"><span>Search all cards for “${esc(deckQ.trim())}”</span><span aria-hidden="true">→</span></button>`:''}
     <div class="panel opt" id="dlOpt" ${optOpen.dlOpt?'':'hidden'}>
     ${(()=>{const fs=[...new Set(realDecks().map(d=>d.format||''))];if(fs.length<2)return'<p class="meta" style="margin:0 0 10px">Give decks a format (in Edit) to filter by format here.</p>';const cur=store.get('cpf.deckFmt','');
       return`<h4>Format</h4><div class="chips" style="margin:0 0 12px"><button type="button" data-fmt="" ${!cur?'style="background:var(--ink);color:var(--bg)"':''}>All</button>${FORMATS.filter(([k])=>fs.includes(k)).map(([k,l])=>`<button type="button" data-fmt="${k}" ${cur===k?'style="background:var(--ink);color:var(--bg)"':''}>${esc(l)}</button>`).join('')}${fs.includes('')?`<button type="button" data-fmt="none" ${cur==='none'?'style="background:var(--ink);color:var(--bg)"':''}>No format</button>`:''}</div>`})()}
@@ -1388,6 +1392,9 @@ function viewDeckList(){
     ${realDecks().length?'':settingsPanel().replace('style="margin-top:28px"','style="margin-top:28px"')}
     ${realDecks().length?settingsPanel():''}`;
   const dq=$('#deckQ');
+  const goCards=()=>{const q=deckQ.trim();if(!q)return;deckQ='';$('#q').value=q;location.hash='#search';run(q)};
+  $('#deckForm').addEventListener('submit',e=>{e.preventDefault();goCards()});
+  $('#allCards')?.addEventListener('click',goCards);
   if(dq)dq.addEventListener('input',()=>{deckQ=dq.value;viewDeckList();const el=$('#deckQ');el.focus();el.setSelectionRange(el.value.length,el.value.length)});
   $('#openSettings').addEventListener('click',()=>{const st=$('#settings');st.open=true;st.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})});
   {const refs=allPrintRefs(),miss=refs.some(e=>!printInfo[prKey(e)]);if(miss)loadPrints(refs).then(()=>{if(location.hash==='#decks')viewDeckList()})}
@@ -2402,15 +2409,15 @@ function renderBinderGrid(){
 function route(keep){
   const h=location.hash.slice(1);
   const decksView=h==='decks'||h==='new'||h==='meta'||h.startsWith('meta-')||h.startsWith('deck-')||h.startsWith('edit-');
-  const view=h==='binder'?'binder':decksView?'decks':'search';
+  const view=h==='binder'?'binder':h==='search'?'search':'decks';
   document.body.dataset.view=view;
   $('#viewSearch').hidden=view!=='search';V.hidden=view!=='decks';B.hidden=view!=='binder';
-  for(const[id,v]of[['tabSearch','search'],['tabDecks','decks'],['tabBinder','binder']]){const t=$('#'+id);if(v===view)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
+  for(const[id,v]of[['tabDecks','decks'],['tabBinder','binder']]){const t=$('#'+id);if(v===view||(v==='decks'&&view==='search'))t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
   moveInd();
   if(!keep)enter(view==='search'?$('#viewSearch'):view==='decks'?V:B);
   if(view==='binder'){viewBinder();if(!keep)window.scrollTo(0,0);return}
   if(view==='search'){if(state.cards.length)render();return}
-  if(h==='decks')viewDeckList();
+  if(!h||h==='decks')viewDeckList();
   else if(h==='meta'||h.startsWith('meta-'))viewMeta(h.slice(5));
   else if(h==='new')viewEditor(null);
   else if(h.startsWith('edit-'))viewEditor(h.slice(5));
@@ -2455,6 +2462,7 @@ $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTa
 
 $('#sort').value=state.sort;
 $('#priced').checked=state.priced;
+if(!location.hash)history.replaceState(null,'','#decks');
 chips();showFx();route();
 fillAddTarget();
 checkRelay();
