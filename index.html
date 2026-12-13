@@ -108,6 +108,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 <main class="wrap" id="viewSearch">
   <div class="bar">
     <div class="count" id="count" aria-live="polite">Search for a card to see prices</div>
+    <label>Add to <select id="addTarget" aria-label="Add cards to"></select></label>
     <select id="sort" aria-label="Sort">
       <option value="price-desc">Price: high to low</option>
       <option value="price-asc">Price: low to high</option>
@@ -391,6 +392,20 @@ main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-chil
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(7){animation-delay:.24s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(8){animation-delay:.28s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(n+9){animation-delay:.32s}
+.qstep{display:inline-flex;align-items:center;background:var(--chip);border-radius:12px;padding:2px}
+.qstep button{width:40px;height:40px;border:0;border-radius:10px;background:var(--panel);font-size:20px;font-weight:700;cursor:pointer;transition:transform .15s var(--ease)}
+.qstep button:active{transform:scale(.92)}
+.qstep b{min-width:2em;text-align:center;font-family:Outfit,Inter,sans-serif;font-size:18px}
+.addline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.qe{display:inline-flex;gap:4px;pointer-events:auto;margin-left:auto}
+.qe span{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;line-height:26px;text-align:center;cursor:pointer;box-shadow:0 1px 4px rgb(0 0 0/.4);transition:transform .15s var(--ease)}
+.qe span:active{transform:scale(.88)}
+.qe span[data-qe="1"]{background:var(--gold);color:#18181b}
+.vcard .bd:has(.qe) :is(.o,.f,.dt){display:none}
+.vcard .bd:has(.qe) .q{margin-right:0}
+.lrow:has(.qe){grid-template-columns:auto 44px minmax(0,1fr) auto auto}
+.lrow .qe span{width:34px;height:34px;line-height:34px;font-size:20px}
+.bgrid .vcard .bd:has(.qe){right:-4px}
 .vcard.deal{animation:deal .5s var(--ease) backwards;animation-delay:calc(var(--i,0)*80ms)}
 #result>*,#metaBody>*{animation:rise .45s var(--ease) backwards}
 
@@ -537,7 +552,7 @@ async function openDeckCard(name){
     try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({exact:name}));if(r.ok){c=await r.json();cardFull.set(k,c)}}catch{}
   }
   if(!c){toast('Could not load this card');return}
-  const n=normMagic(c);n.main=n.prices[0]?toCad(n.prices[0].val,n.prices[0].cur):null;
+  const n=normMagic(c);n.setCode='';n.main=n.prices[0]?toCad(n.prices[0].val,n.prices[0].cur):null;
   document.getElementById('toast').hidden=true;
   openCard(n);
 }
@@ -562,7 +577,8 @@ function normMagic(c){
     .forEach(([k,label,cur,src])=>{if(p[k])prices.push({label,src,kind:'market',cur,val:+p[k]})});
   const im=c.image_uris||c.card_faces?.[0]?.image_uris||{};
   const pu=c.purchase_uris||{};
-  return{game:'mtg',id:'m'+c.id,name:c.name,set:c.set_name,number:c.collector_number,rarity:c.rarity?c.rarity[0].toUpperCase()+c.rarity.slice(1):'',released:c.released_at||'',
+  if(c.set&&c.collector_number)printInfo[`${c.set}/${c.collector_number}`]=printFromCard(c);
+  return{game:'mtg',id:'m'+c.id,name:c.name,set:c.set_name,setCode:c.set||'',number:c.collector_number,rarity:c.rarity?c.rarity[0].toUpperCase()+c.rarity.slice(1):'',released:c.released_at||'',
     img:im.normal||im.small,imgL:im.large||im.normal,prices,updated:'',
     links:[pu.tcgplayer&&{label:'TCGplayer',url:pu.tcgplayer},pu.cardmarket&&{label:'Cardmarket',url:pu.cardmarket},c.scryfall_uri&&{label:'Scryfall',url:c.scryfall_uri}].filter(Boolean)};
 }
@@ -587,6 +603,7 @@ const settings={
   get mix(){return store.get('cpf.mix',['401','f2f'])},
   get incSide(){return store.get('cpf.incSide',true)},
 };
+const deckPrices={};// id -> {key: result}
 let decks=store.get('cpf.decks',[]);
 let tombs=store.get('cpf.tombs',[]);// deleted decks waiting to sync: [{id,updated,deleted:true}]
 function writeLocal(){
@@ -671,6 +688,41 @@ function binderAdd(name,delta,foil,save=true,det={}){
   b.updated=Date.now();
   if(save)saveDecks();
   return binderQty(name);
+}
+/* One way to add or remove copies anywhere: the binder or any deck, keeping the exact printing and foil. */
+function deckAdd(id,name,delta,det={},board='main',save=true){
+  let d=deckById(id);
+  if(!d){if(id!==BINDER_ID||delta<=0)return 0;d={id:BINDER_ID,name:'Binder',game:'mtg',status:'owned',cards:[],created:Date.now(),updated:Date.now()};decks.push(d)}
+  const want=makeEntry(name,0,det.foil,id===BINDER_ID?det:{set:det.set,cn:det.cn});
+  want.board=id===BINDER_ID?'main':board;
+  const i=d.cards.findIndex(c=>c.board===want.board&&sameEntry(c,want));
+  let q=0;
+  if(i>=0){q=Math.max(0,Math.min(999,d.cards[i].qty+delta));if(q)d.cards[i].qty=q;else d.cards.splice(i,1)}
+  else if(delta>0){want.qty=q=Math.min(999,delta);d.cards.push(want)}
+  d.updated=Date.now();delete deckPrices[id];
+  if(save)saveDecks();
+  return q;
+}
+function entryQty(id,name,det={},board='main'){
+  const d=deckById(id);if(!d)return 0;
+  const want=makeEntry(name,0,det.foil,id===BINDER_ID?det:{set:det.set,cn:det.cn});want.board=id===BINDER_ID?'main':board;
+  return d.cards.filter(c=>c.board===want.board&&sameEntry(c,want)).reduce((s,c)=>s+c.qty,0);
+}
+const addTargets=()=>[{id:BINDER_ID,name:'Binder'},...realDecks()];
+const addTarget=()=>{const t=store.get('cpf.addTo',BINDER_ID);return t===BINDER_ID||deckById(t)?t:BINDER_ID};
+const targetName=id=>id===BINDER_ID?'Binder':deckById(id)?.name||'';
+const targetOptions=(sel,skip)=>addTargets().filter(t=>t.id!==skip).map(t=>`<option value="${esc(t.id)}" ${t.id===sel?'selected':''}>${esc(t.name)}</option>`).join('');
+/* If a deck card has no printing chosen, show the printing of the copy you own (binder first, then owned decks). */
+function ownedPrints(){
+  const m=new Map();
+  for(const d of [deckById(BINDER_ID),...realDecks().filter(x=>x.status==='owned')])for(const c of d?.cards||[]){const k=prKey(c);if(k&&!m.has(nameKey(c.name)))m.set(nameKey(c.name),k)}
+  return m;
+}
+/* Merge entries that became identical after an edit. */
+function mergeDupes(d){
+  const out=[];
+  for(const c of d.cards){const ex=out.find(x=>x.board===c.board&&sameEntry(x,c));if(ex)ex.qty=Math.min(999,ex.qty+c.qty);else out.push(c)}
+  d.cards=out;
 }
 const binderQty=name=>binderCards().filter(c=>norm(c.name)===norm(name)).reduce((s,c)=>s+c.qty,0);
 
@@ -976,6 +1028,7 @@ function sorted(){
   return list;
 }
 function render(){
+  fillAddTarget();
   const list=sorted();
   const shown=list.length,total=state.total||0;
   $('#count').textContent=state.q
@@ -991,6 +1044,7 @@ function tile(c,i,own){
   const rest=c.prices.slice(1,4);
   const links=[...c.links.slice(0,2),...caLinks(c)];
   const o=own.get(nameKey(c.name));
+  const tgt=addTarget(),tn=targetName(tgt);
   return`<article class="card">
     <button class="art" data-i="${i}" aria-label="Show details for ${esc(c.name)}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</button>
     <div class="body">
@@ -999,6 +1053,7 @@ function tile(c,i,own){
       ${o?`<span class="own">${esc(ownText(o))}</span>`:''}
       ${m?`<div class="price">${fmt(c.main)}<small>${esc(m.src)} ${esc(m.kind)} · ${esc(m.label)}</small></div>`:'<div class="none">No price listed</div>'}
       ${rest.length?`<ul class="more">${rest.map(p=>`<li><span>${esc(p.label)} <span class="meta">${esc(p.src)}</span></span><b>${fmt(toCad(p.val,p.cur))}</b></li>`).join('')}</ul>`:''}
+      <div class="addline"><span class="qstep" data-i="${i}"><button type="button" data-step="-1" aria-label="Remove one from ${esc(tn)}">−</button><b>${entryQty(tgt,c.name,{set:c.setCode,cn:c.number})}</b><button type="button" data-step="1" aria-label="Add one to ${esc(tn)}">+</button></span><span class="meta">in ${esc(tn)}</span></div>
       <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
     </div></article>`;
 }
@@ -1023,29 +1078,32 @@ function openCard(c){
       ${c.updated?`<p class="meta">Prices updated ${esc(c.updated)}</p>`:''}
       <p class="meta">Converted at 1 USD = ${state.fx.usd.toFixed(4)} CAD, 1 EUR = ${state.fx.eur.toFixed(4)} CAD.</p>
       <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
-      <div class="binrow">In your binder <button type="button" data-bin="-1" aria-label="Remove one from binder">−</button><b id="binQty">${binderQty(c.name)}</b><button type="button" data-bin="1" aria-label="Add one to binder">+</button></div>
-      ${myDecks.length?`<div class="adddeck"><select id="addTo" aria-label="Deck">${myDecks.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select><button class="btn" type="button" id="addBtn">Add 1 to deck</button></div>`:''}
+      <div class="binrow"><select id="dlgTarget" aria-label="Add to" style="min-height:44px;border:1px solid var(--line);padding:0 10px;background:var(--panel);flex:1;min-width:120px">${targetOptions(addTarget())}</select>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="dlgFoil"> Foil</label>
+        <span class="qstep"><button type="button" data-dstep="-1" aria-label="Remove one">−</button><b id="dlgQty">0</b><button type="button" data-dstep="1" aria-label="Add one">+</button></span></div>
+      <p class="meta" style="margin:6px 0 0">${c.setCode?`Adds this printing: ${esc(c.set)} #${esc(c.number)}.`:'Adds the card without a fixed printing. Tap it in your deck or binder to choose one.'}</p>
     </div></div>`;
+  dlgSync();
   const dlg=$('#dlg');
-  if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
+  if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');
 }
+const dlgDet=()=>({set:dlgCard?.setCode||'',cn:dlgCard?.setCode?dlgCard.number:'',foil:$('#dlgFoil')?.checked});
+function dlgSync(){
+  if(!dlgCard||!$('#dlgQty'))return;
+  $('#dlgQty').textContent=entryQty($('#dlgTarget').value,dlgCard.name,dlgDet());
+  const o=ownedIndex().get(nameKey(dlgCard.name)),ob=$('#dlgBody .own');
+  if(ob){ob.hidden=!o;ob.textContent=o?ownText(o):''}
+}
+$('#dlgBody').addEventListener('change',e=>{if(e.target.id==='dlgTarget'){store.set('cpf.addTo',e.target.value);dlgSync()}if(e.target.id==='dlgFoil')dlgSync()});
 $('#dlgBody').addEventListener('click',e=>{
-  const bb=e.target.closest('[data-bin]');
-  if(bb&&dlgCard){
-    const q=binderAdd(dlgCard.name,+bb.dataset.bin,false);
-    $('#binQty').textContent=q;
-    const o=ownedIndex().get(nameKey(dlgCard.name)),ob=$('#dlgBody .own');
-    if(ob){ob.hidden=!o;ob.textContent=o?ownText(o):''}
-    if(location.hash==='#binder'){renderBinderGrid();renderBinderValue()}
-    return;
-  }
-  if(e.target.id!=='addBtn'||!dlgCard)return;
-  const d=deckById($('#addTo').value);if(!d)return;
-  const ex=d.cards.find(c=>c.board==='main'&&norm(c.name)===norm(dlgCard.name)&&!c.foil);
-  if(ex)ex.qty++;else d.cards.push({name:dlgCard.name,qty:1,foil:false,board:'main'});
-  d.updated=Date.now();saveDecks();
-  const o=ownedIndex(d.id).get(nameKey(dlgCard.name));
-  toast(o?`Added to ${d.name}. Heads up: you already own ${o.qty}.`:`Added to ${d.name}`);
+  const st=e.target.closest('[data-dstep]');
+  if(!st||!dlgCard)return;
+  const tgt=$('#dlgTarget').value,det=dlgDet();
+  if(det.set)savePrints();
+  deckAdd(tgt,dlgCard.name,+st.dataset.dstep,det);
+  dlgSync();
+  if(+st.dataset.dstep>0&&tgt!==BINDER_ID){const o=ownedIndex(tgt).get(nameKey(dlgCard.name));if(o)toast(`Added to ${targetName(tgt)}. You already own ${o.qty}.`)}
+  route(true);
 });
 
 const SUGGEST=['Sol Ring','Lightning Bolt','The One Ring','Ragavan, Nimble Pilferer','Arcbound Ravager','Black Lotus'];
@@ -1069,8 +1127,9 @@ function viewDeckList(){
     ${relayOk?'':`<div class="panel" style="background:var(--warn);border-color:transparent"><b>401 Games and Face to Face prices are off.</b> They need the small price relay set up once. See Settings below. TCGplayer and Cardmarket prices work now.</div>`}
     ${realDecks().length?`<div class="decklist">${realDecks().filter(d=>{const cur=store.get('cpf.deckFmt','');return!cur||(cur==='none'?!d.format:d.format===cur)}).sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
       const t=deckTotals[d.id];
-      const fan=d.cards.filter(c=>c.board==='main').map(c=>({c,ci:cardInfo[nameKey(c.name)]})).filter(x=>x.ci&&!x.ci.missing&&(printInfo[prKey(x.c)]?.sm||x.ci.sm)).sort((a,b)=>(typeOf(a.ci.type)==='Land')-(typeOf(b.ci.type)==='Land')||(b.ci.cmc||0)-(a.ci.cmc||0)).slice(0,3);
-      return`<a class="dcard" href="#deck-${esc(d.id)}">${fan.length?`<span class="fan" aria-hidden="true">${fan.map(x=>`<img loading="lazy" src="${url(printInfo[prKey(x.c)]?.sm||x.ci.sm)}" alt="">`).join('')}</span>`:''}
+      const fanOp=ownedPrints();
+      const fan=d.cards.filter(c=>c.board==='main').map(c=>({c,ci:cardInfo[nameKey(c.name)]})).filter(x=>x.ci&&!x.ci.missing&&(x.ci.sm)).sort((a,b)=>(typeOf(a.ci.type)==='Land')-(typeOf(b.ci.type)==='Land')||(b.ci.cmc||0)-(a.ci.cmc||0)).slice(0,3);
+      return`<a class="dcard" href="#deck-${esc(d.id)}">${fan.length?`<span class="fan" aria-hidden="true">${fan.map(x=>`<img loading="lazy" src="${url(printInfo[prKey(x.c)||fanOp.get(nameKey(x.c.name))]?.sm||x.ci.sm)}" alt="">`).join('')}</span>`:''}
         <h3>${esc(d.name)}</h3>
         <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''}</div>
         <div class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</div>
@@ -1205,7 +1264,7 @@ function viewEditor(id){
   });
 }
 
-const deckPrices={};// id -> {key: result}
+
 let pricingRun=0;
 let deckTab='cards';
 const cardLayout=()=>store.get('cpf.layout','visual');
@@ -1225,6 +1284,13 @@ function viewDeck(id,autoPrice){
       <div class="seg" role="group" aria-label="Deck view"><button type="button" data-tab="cards" aria-pressed="${deckTab==='cards'}">Cards</button><button type="button" data-tab="prices" aria-pressed="${deckTab==='prices'}">Prices</button><button type="button" data-tab="draw" aria-pressed="${deckTab==='draw'}">Test draw</button></div>
       <div class="seg" role="group" aria-label="Card layout" id="layoutSeg" ${deckTab==='cards'?'':'hidden'}><button type="button" data-lay="visual" aria-pressed="${cardLayout()==='visual'}">Images</button><button type="button" data-lay="list" aria-pressed="${cardLayout()==='list'}">List</button></div>
       <label id="everyLbl" style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:42px" ${deckTab==='cards'&&cardLayout()==='visual'?'':'hidden'}><input type="checkbox" id="deckEvery" ${store.get('cpf.deckEvery',false)?'checked':''}> Show every copy</label>
+    </div>
+    <div id="qaWrap" ${deckTab==='cards'?'':'hidden'}>
+      <div class="row" style="margin:6px 0 2px">
+        <div class="sug-wrap" style="flex:1;min-width:200px"><input id="qaName" placeholder="Add a card to this deck…" aria-label="Add a card to this deck" role="combobox" aria-autocomplete="list" aria-controls="qaSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:46px;border:1px solid var(--line);padding:0 12px;background:var(--panel);font-size:16px"><div id="qaSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
+        <select id="qaBoard" aria-label="Add to" style="min-height:46px;border:1px solid var(--line);padding:0 10px;background:var(--panel);font-size:16px"><option value="main">Main</option><option value="side">Sideboard</option></select>
+        <label style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:42px"><input type="checkbox" id="deckQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit</label>
+      </div>
     </div>
     <div id="cardPane" ${deckTab==='cards'?'':'hidden'}></div>
     <div id="drawPane" ${deckTab==='draw'?'':'hidden'}></div>
@@ -1258,7 +1324,7 @@ function viewDeck(id,autoPrice){
     deckTab=b.dataset.tab;
     V.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     $('#cardPane').hidden=deckTab!=='cards';$('#pricePane').hidden=deckTab!=='prices';$('#drawPane').hidden=deckTab!=='draw';
-    if(deckTab==='draw')renderDraw(d);$('#layoutSeg').hidden=deckTab!=='cards';$('#everyLbl').hidden=deckTab!=='cards'||cardLayout()!=='visual';
+    if(deckTab==='draw')renderDraw(d);$('#qaWrap').hidden=deckTab!=='cards';$('#layoutSeg').hidden=deckTab!=='cards';$('#everyLbl').hidden=deckTab!=='cards'||cardLayout()!=='visual';
     if(deckTab==='cards')renderCards(d);
   }));
   V.querySelectorAll('[data-lay]').forEach(b=>b.addEventListener('click',()=>{
@@ -1268,7 +1334,28 @@ function viewDeck(id,autoPrice){
     renderCards(d);
   }));
   $('#deckEvery').addEventListener('change',e=>{store.set('cpf.deckEvery',e.target.checked);renderCards(d)});
-  $('#cardPane').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(!b)return;if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card)});
+  const headMeta=()=>{const m=V.querySelector('.dhead .meta');if(m)m.textContent=`${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}`};
+  $('#cardPane').addEventListener('click',e=>{
+    const b=e.target.closest('[data-card]');if(!b)return;
+    const q=e.target.closest('[data-qe]');
+    if(q&&b.dataset.di>=0){
+      const c=d.cards[+b.dataset.di];if(!c)return;
+      c.qty=Math.max(0,Math.min(999,c.qty+(+q.dataset.qe)));
+      if(!c.qty){d.cards.splice(+b.dataset.di,1);toast(`Removed ${c.name}`)}
+      d.updated=Date.now();delete deckPrices[d.id];saveDecks();renderCards(d);headMeta();return;
+    }
+    if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card);
+  });
+  $('#deckQE').addEventListener('change',e=>{store.set('cpf.qe',e.target.checked);renderCards(d)});
+  makeNameSuggest($('#qaName'),$('#qaSug'),n=>{
+    const board=$('#qaBoard').value;
+    const q=deckAdd(d.id,n,1,{},board);
+    $('#qaName').value='';$('#qaName').focus();
+    const o=ownedIndex(d.id).get(nameKey(n));
+    toast(`${n} × ${q} in ${board==='side'?'sideboard':'main deck'}${o&&d.status!=='owned'?` · you own ${o.qty}`:''}`);
+    renderCards(d);headMeta();
+    loadCardInfo([n]).then(()=>{if($('#cardPane')&&location.hash==='#deck-'+d.id)renderCards(d)});
+  });
   renderCards(d);
   if(deckTab==='draw')renderDraw(d);
   $('#drawPane').addEventListener('click',e=>{
@@ -1278,7 +1365,7 @@ function viewDeck(id,autoPrice){
       return}
     const b=e.target.closest('[data-card]');if(b){if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card)}
   });
-  Promise.all([loadCardInfo(d.cards.map(c=>c.name)),loadPrints(d.cards)]).then(([changed])=>{if($('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
+  Promise.all([loadCardInfo(d.cards.map(c=>c.name)),loadPrints([...d.cards,...binderEntries(true)])]).then(([changed])=>{if($('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
   $('#statusBtn').addEventListener('click',()=>{d.status=owned?'planning':'owned';d.updated=Date.now();saveDecks();toast(d.status==='owned'?'Marked as owned. These cards now count as yours.':'Marked as planning');viewDeck(d.id)});
   $('#copyList').addEventListener('click',()=>copy(listText(d)));
   const del=$('#delBtn');
@@ -1316,7 +1403,8 @@ function renderDraw(d){
   const hand=shown.slice(0,HAND),extra=shown.slice(HAND);
   const isLand=x=>typeOf(cardInfo[nameKey(x.name)]?.type)==='Land';
   const lands=hand.filter(isLand).length;
-  const tile=(x,label,idx)=>{const img=printInfo[prKey(x)]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard${idx>=draw.anim?' deal':''}" style="--i:${Math.max(0,idx-draw.anim)}" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
+  const op=ownedPrints();
+  const tile=(x,label,idx)=>{const img=printInfo[prKey(x)||op.get(nameKey(x.name))]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard${idx>=draw.anim?' deal':''}" style="--i:${Math.max(0,idx-draw.anim)}" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
   const atMax=draw.n>=drawLimit();
   pane.innerHTML=`
     <div class="panel" style="margin-top:12px">
@@ -1336,6 +1424,8 @@ function renderCards(d){
   const own=d.status==='owned'?new Map():ownedIndex(d.id);
   const lay=cardLayout();
   const every=store.get('cpf.deckEvery',false);
+  const op=ownedPrints(),pOf=c=>printInfo[prKey(c)||op.get(nameKey(c.name))];
+  const qe=store.get('cpf.qe',false)?'<span class="qe"><span data-qe="-1" role="button" aria-label="Remove one">−</span><span data-qe="1" role="button" aria-label="Add one">+</span></span>':'';
   const prices=deckPrices[d.id];
   const cheapest=c=>{const p=prices?.[norm(c.name)+'|'+(c.foil?1:0)];if(!p)return null;const v=Object.values(p).map(x=>x?.cad).filter(x=>x!=null);return v.length?Math.min(...v):null};
   const HEAD={Creature:'Creatures',Planeswalker:'Planeswalkers',Battle:'Battles',Instant:'Instants',Sorcery:'Sorceries',Artifact:'Artifacts',Enchantment:'Enchantments',Land:'Lands',Other:'Other',Loading:'Loading cards','Not found':'Not found on Scryfall'};
@@ -1360,19 +1450,19 @@ function renderCards(d){
   if(lay==='visual'){
     pane.innerHTML=intro+`<div class="vcols">${groups.map(g=>`<section class="vcol"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="vstack">${g.cards.map(c=>{
       const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));
-      const pim=printInfo[prKey(c)]?.img||ci?.img;
+      const pim=pOf(c)?.img||ci?.img;
       const img=pim?`<img loading="lazy" src="${url(pim)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`;
       const foil=c.foil?'<span class="f">FOIL</span>':'';
       const ill=bad.find(b=>nameKey(b.name)===nameKey(c.name))?'<span class="f" style="background:#b80f2a;color:#fff">NOT LEGAL</span>':'';
-      if(!every)return`<button class="vcard" type="button" data-card="${esc(c.name)}" data-di="${d.cards.indexOf(c)}" aria-label="${esc(c.qty+' × '+c.name)}">${img}<span class="bd"><span class="q">${c.qty}</span>${ill}${foil}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`;
+      if(!every)return`<button class="vcard" type="button" data-card="${esc(c.name)}" data-di="${d.cards.indexOf(c)}" aria-label="${esc(c.qty+' × '+c.name)}">${img}<span class="bd"><span class="q">${c.qty}</span>${ill}${foil}${o?`<span class="o">Own ${o.qty}</span>`:''}${qe}</span></button>`;
       // one image per copy; the "Own" tag marks as many copies as you already own
-      return Array.from({length:c.qty},(_,k)=>`<button class="vcard" type="button" data-card="${esc(c.name)}" data-di="${d.cards.indexOf(c)}" aria-label="${esc(c.name+', copy '+(k+1)+' of '+c.qty)}">${img}<span class="bd"><span style="margin-right:auto"></span>${ill}${foil}${o&&k<o.qty?'<span class="o">Own</span>':''}</span></button>`).join('');
+      return Array.from({length:c.qty},(_,k)=>`<button class="vcard" type="button" data-card="${esc(c.name)}" data-di="${d.cards.indexOf(c)}" aria-label="${esc(c.name+', copy '+(k+1)+' of '+c.qty)}">${img}<span class="bd"><span style="margin-right:auto"></span>${ill}${foil}${o&&k<o.qty?'<span class="o">Own</span>':''}${qe}</span></button>`).join('');
     }).join('')}</div></section>`).join('')}</div>`;
     return;
   }
   pane.innerHTML=intro+groups.map(g=>`<section class="cgroup"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="lrows">${g.cards.map(c=>{
     const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));const pr=cheapest(c);
-    return`<button class="lrow" type="button" data-card="${esc(c.name)}" data-di="${d.cards.indexOf(c)}"><span class="qq">${c.qty}</span>${(printInfo[prKey(c)]?.sm||ci?.sm)?`<img loading="lazy" src="${url(printInfo[prKey(c)]?.sm||ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}${c.foil?' <span class="tag">Foil</span>':''}</span><br><span class="ty">${esc(ci?.type||'')}${prKey(c)?' · '+esc(String(c.set).toUpperCase()+' #'+c.cn):''}${o?` · <b style="color:var(--ink)">${esc(ownText(o))}</b>`:''}</span></span><span class="pr">${pr!=null?fmt(pr):''}</span></button>`}).join('')}</div></section>`).join('');
+    return`<button class="lrow" type="button" data-card="${esc(c.name)}" data-di="${d.cards.indexOf(c)}"><span class="qq">${c.qty}</span>${(pOf(c)?.sm||ci?.sm)?`<img loading="lazy" src="${url(pOf(c)?.sm||ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}${c.foil?' <span class="tag">Foil</span>':''}</span><br><span class="ty">${esc(ci?.type||'')}${prKey(c)?' · '+esc(String(c.set).toUpperCase()+' #'+c.cn):''}${o?` · <b style="color:var(--ink)">${esc(ownText(o))}</b>`:''}</span></span><span class="pr">${pr!=null?fmt(pr):''}</span>${qe}</button>`}).join('')}</div></section>`).join('');
 }
 
 function showOwnedOnly(d){
@@ -1708,6 +1798,7 @@ function viewBinder(){
         ${[['recent','Recently added'],['name','Name'],['type','Card type'],['mv','Mana value'],['value','Value (highest first)']].map(([v,l])=>`<option value="${v}" ${store.get('cpf.binSort','recent')===v?'selected':''}>${l}</option>`).join('')}
       </select>
       <label><input type="checkbox" id="binEvery" ${store.get('cpf.binEvery',false)?'checked':''}> Show every copy</label>
+      <label><input type="checkbox" id="binQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit</label>
       <label><input type="checkbox" id="binDecks" ${store.get('cpf.binDecks',false)?'checked':''}> Include cards in owned decks</label>
     </div>
     <div id="binGrid"></div>`;
@@ -1777,7 +1868,13 @@ function viewBinder(){
   $('#binSort').addEventListener('change',e=>{store.set('cpf.binSort',e.target.value);renderBinderGrid()});
   $('#binEvery').addEventListener('change',e=>{store.set('cpf.binEvery',e.target.checked);renderBinderGrid()});
   $('#binDecks').addEventListener('change',e=>{store.set('cpf.binDecks',e.target.checked);hydrateBinPrices();renderBinderValue();renderBinderGrid();const all=binderEntries(true);Promise.all([loadCardInfo(all.map(x=>x.name)),loadPrints(all)]).then(()=>renderBinderGrid())});
-  $('#binGrid').addEventListener('click',e=>{const en=e.target.closest('[data-entry]');if(en){openEntry(+en.dataset.entry);return}const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
+  $('#binQE').addEventListener('change',e=>{store.set('cpf.qe',e.target.checked);renderBinderGrid()});
+  $('#binGrid').addEventListener('click',e=>{const en=e.target.closest('[data-entry]');
+    const q=e.target.closest('[data-qe]');
+    if(q&&en){const b=deckById(BINDER_ID),c=b?.cards[+en.dataset.entry];if(!c)return;
+      c.qty=Math.max(0,Math.min(999,c.qty+(+q.dataset.qe)));if(!c.qty){b.cards.splice(+en.dataset.entry,1);toast(`Removed ${c.name}`)}
+      b.updated=Date.now();saveDecks();renderBinderGrid();renderBinderValue();return}
+    if(en){openEntry(+en.dataset.entry);return}const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
 }
 
 /* Edit one card in the binder or a deck: printing, foil, copies (binder: condition, language; deck: main/sideboard).
@@ -1802,7 +1899,9 @@ function openCardEditor(deck,i){
       </div>
       <div class="binrow" style="margin-top:4px"><span id="enQtyRow">Copies <button type="button" data-q="-1" aria-label="One fewer">−</button><b id="enQty">${c.qty}</b><button type="button" data-q="1" aria-label="One more">+</button></span>
         <label style="display:flex;gap:6px;align-items:center;margin-left:auto;font-weight:600"><input type="checkbox" id="enFoil" ${c.foil?'checked':''}> Foil</label></div>
+      <label id="enPropLbl" hidden style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px;cursor:pointer"><input type="checkbox" id="enProp" checked> <span id="enPropTxt"></span></label>
       <div class="row" style="margin-top:12px"><button class="btn" type="button" id="enSave">Save changes</button><button class="btn danger" type="button" id="enDel">Remove</button><button class="btn alt" type="button" id="enMore">Card details</button></div>
+      <div class="binrow" style="margin-top:12px"><select id="enDest" aria-label="Destination" style="min-height:44px;border:1px solid var(--line);padding:0 10px;background:var(--panel);flex:1;min-width:120px">${targetOptions(isBinder?addTarget():BINDER_ID,deck.id)}</select><button class="btn alt" type="button" id="enMove" style="background:var(--panel)">Move there</button><button class="btn alt" type="button" id="enCopy" style="background:var(--panel)">Copy there</button></div>
       <h3 style="margin-top:18px;font-size:17px">${isBinder?'Value of one copy':'Price of one copy'}</h3>
       <div id="enPrices" class="meta">Checking prices…</div>
     </div></div>`;
@@ -1829,7 +1928,22 @@ function openCardEditor(deck,i){
     if(!$('#enPrices')||my!==seq)return;
     box.innerHTML=`<ul class="topv" style="margin:0">${VAL_SRC.map(([id,l])=>{const x=r[id]||{};return`<li style="cursor:default;grid-template-columns:minmax(0,1fr) auto"><span><b style="color:var(--ink)">${esc(l)}</b><br><span class="meta">${esc(x.cad!=null?(x.label||''):(x.reason||'No price'))}</span></span><b style="color:var(--ink)">${x.cad!=null?(x.est?'≈ ':'')+fmt(x.cad):'—'}</b></li>`}).join('')}</ul>`;
   };
-  const picker=makePrintPicker($('#enPrint'),(k,p)=>{pp=k;const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()});
+  // other places holding this card with the same printing follow a printing change
+  const oldKey=prKey(c);
+  const others=()=>decks.flatMap(x=>x.cards.filter(y=>y!==c&&nameKey(y.name)===nameKey(c.name)&&prKey(y)===oldKey).map(y=>({d:x,y})));
+  const propUI=()=>{const o=others(),n=o.reduce((t,x)=>t+x.y.qty,0),show=scope==='all'&&pp!==oldKey&&n>0;
+    $('#enPropLbl').hidden=!show;
+    if(show)$('#enPropTxt').textContent=`Also use this printing for my ${n} other ${n===1?'copy':'copies'} (${[...new Set(o.map(x=>x.d.id===BINDER_ID?'Binder':x.d.name))].join(', ')})`};
+  $('#dlgBody').querySelectorAll('[data-sc]').forEach(btn=>btn.addEventListener('click',()=>setTimeout(propUI,0)));
+  const moveCopy=move=>{
+    const dest=$('#enDest').value,e=current(),n=scope==='one'?1:Math.max(1,qty);
+    if(e.set)rememberPrint(e.name,prKey(e));
+    deckAdd(dest,e.name,n,{set:e.set,cn:e.cn,foil:e.foil,cond:e.cond,lang:e.lang},'main',false);
+    if(move){const left=c.qty-n;if(left>0)c.qty=left;else deck.cards.splice(deck.cards.indexOf(c),1)}
+    done(`${move?'Moved':'Copied'} ${n} × ${c.name} to ${targetName(dest)}`);
+  };
+  if($('#enDest').options.length){$('#enMove').onclick=()=>moveCopy(true);$('#enCopy').onclick=()=>moveCopy(false)}else $('#enDest').closest('.binrow').hidden=true;
+  const picker=makePrintPicker($('#enPrint'),(k,p)=>{pp=k;propUI();const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()});
   picker.load(c.name,prKey(c));
   ['enCond','enLang','enFoil'].forEach(id=>$('#'+id)?.addEventListener('change',showPrices));
   showPrices();
@@ -1853,9 +1967,11 @@ function openCardEditor(deck,i){
       if(c.qty<=0)deck.cards.splice(deck.cards.indexOf(c),1);
     }else if(!qty)deck.cards.splice(i,1);
     else{
-      const j=deck.cards.findIndex((x,k)=>k!==i&&same(x,e));
-      if(j>=0){deck.cards[j].qty=Math.min(999,deck.cards[j].qty+qty);deck.cards.splice(i,1)}
-      else deck.cards[i]=e;
+      const share=!$('#enPropLbl').hidden&&$('#enProp').checked?others():[];
+      deck.cards[i]=e;
+      for(const{d:od,y}of share){if(e.set){y.set=e.set;y.cn=e.cn}else{delete y.set;delete y.cn}od.updated=Date.now();delete deckPrices[od.id]}
+      for(const od of new Set([deck,...share.map(x=>x.d)]))mergeDupes(od);
+      if(share.length){done(`Saved. Printing updated in ${new Set(share.map(x=>x.d.id)).size} other place${new Set(share.map(x=>x.d.id)).size===1?'':'s'}`);return}
     }
     done('Saved');
   };
@@ -1958,7 +2074,7 @@ function renderBinderGrid(){
   }
   const MAX=1500;let shown=0,html='';
   const tile=(e,badge)=>{const c=ci(e),pi=printInfo[prKey(e)],img=pi?.img||c.img,tag=detailTag(e),uv=unitValue(e);
-    return`<button class="vcard" type="button" ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`} aria-label="${esc(e.qty+' × '+e.name+(tag?' '+tag:'')+(e.from?' in '+e.from:''))}">${img?`<img loading="lazy" src="${url(img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${tag?`<span class="dt">${esc(tag)}</span>`:''}${e.foil?'<span class="f">FOIL</span>':''}</span>${uv!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(uv)}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
+    return`<button class="vcard" type="button" ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`} aria-label="${esc(e.qty+' × '+e.name+(tag?' '+tag:'')+(e.from?' in '+e.from:''))}">${img?`<img loading="lazy" src="${url(img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${tag?`<span class="dt">${esc(tag)}</span>`:''}${e.foil?'<span class="f">FOIL</span>':''}${!e.from&&store.get('cpf.qe',false)?'<span class="qe"><span data-qe="-1" role="button" aria-label="Remove one">−</span><span data-qe="1" role="button" aria-label="Add one">+</span></span>':''}</span>${uv!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(uv)}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
   for(const e of list){
     if(shown>=MAX)break;
     if(every){for(let k=0;k<e.qty&&shown<MAX;k++,shown++)html+=tile(e,false)}
@@ -1993,13 +2109,27 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();run($
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(b){$('#q').value=b.dataset.q;run(b.dataset.q)}});
 $('#sort').addEventListener('change',e=>{state.sort=e.target.value;store.set('cpf.sort',state.sort);render()});
 $('#priced').addEventListener('change',e=>{state.priced=e.target.checked;store.set('cpf.priced',state.priced);render()});
-$('#grid').addEventListener('click',e=>{const b=e.target.closest('button.art');if(b&&state.view)openCard(state.view[+b.dataset.i])});
+$('#grid').addEventListener('click',e=>{
+  const st=e.target.closest('[data-step]');
+  if(st&&state.view){
+    const box=st.closest('.qstep'),c=state.view[+box.dataset.i],tgt=addTarget();
+    const det={set:c.setCode,cn:c.number};if(det.set)savePrints();
+    const q=deckAdd(tgt,c.name,+st.dataset.step,det);
+    box.querySelector('b').textContent=q;
+    toast(+st.dataset.step>0?`Added to ${targetName(tgt)}: ${c.name} (${String(c.setCode).toUpperCase()} #${c.number}) × ${q}`:`Removed one from ${targetName(tgt)}`);
+    return;
+  }
+  const b=e.target.closest('button.art');if(b&&state.view)openCard(state.view[+b.dataset.i]);
+});
+function fillAddTarget(){const el=$('#addTarget');if(el)el.innerHTML=targetOptions(addTarget())}
+$('#addTarget').addEventListener('change',e=>{store.set('cpf.addTo',e.target.value);if(state.cards.length)render()});
 $('#close').addEventListener('click',()=>$('#dlg').close());
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 
 $('#sort').value=state.sort;
 $('#priced').checked=state.priced;
 chips();showFx();route();
+fillAddTarget();
 checkRelay();
 syncNow();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
