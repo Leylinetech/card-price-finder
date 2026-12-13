@@ -219,6 +219,9 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 .topv{list-style:none;padding:0;margin:8px 0 0}
 .topv li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;cursor:pointer}
 .topv img{width:34px;border-radius:2px;display:block}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}
+.dgrid .field select{width:100%}
+.vcard .dt{background:#2b2b33;color:#fff;font-size:10px;font-weight:800;border-radius:5px;padding:1px 5px;box-shadow:0 1px 2px rgb(0 0 0/.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%}
 .binrow{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;background:var(--chip);border-radius:12px;font-weight:600;flex-wrap:wrap}
 .binrow button{width:44px;height:44px;border:0;border-radius:10px;background:var(--panel);font-size:22px;font-weight:700;cursor:pointer}
 .binrow b{font-family:Rubik,Inter,sans-serif;font-size:22px;min-width:1.5em;text-align:center}
@@ -442,18 +445,30 @@ const deckById=id=>decks.find(d=>d.id===id);
 const BINDER_ID='binder';
 const realDecks=()=>decks.filter(d=>d.id!==BINDER_ID);
 const binderCards=()=>deckById(BINDER_ID)?.cards||[];
-function binderAdd(name,delta,foil,save=true){
+/* A binder entry is one card + its details: printing (set/cn), foil, condition, language.
+   Copies with different details are separate entries, so each can be valued on its own. */
+const sameEntry=(c,x)=>norm(c.name)===norm(x.name)&&!!c.foil===!!x.foil&&prKey(c)===prKey(x)&&condOf(c)===condOf(x)&&langOf(c)===langOf(x);
+function makeEntry(name,qty,foil,det={}){
+  const c={name,qty,foil:!!foil,board:'main'};
+  if(det.set&&det.cn){c.set=String(det.set).toLowerCase();c.cn=String(det.cn)}
+  if(det.cond&&det.cond!=='NM'&&COND_RE[det.cond])c.cond=det.cond;
+  if(det.lang&&det.lang!=='en'&&LNAME[det.lang])c.lang=det.lang;
+  return c;
+}
+function binderAdd(name,delta,foil,save=true,det={}){
   let b=deckById(BINDER_ID);
   if(!b){if(delta<=0)return 0;b={id:BINDER_ID,name:'Binder',game:'mtg',status:'owned',cards:[],created:Date.now(),updated:Date.now()};decks.push(b)}
-  const i=b.cards.findIndex(c=>norm(c.name)===norm(name)&&!!c.foil===!!foil);
-  let q=0;
-  if(i>=0){b.cards[i].qty+=delta;q=b.cards[i].qty;if(q<=0){b.cards.splice(i,1);q=0}}
-  else if(delta>0){b.cards.push({name,qty:Math.min(999,delta),foil:!!foil,board:'main'});q=delta}
+  const want=makeEntry(name,0,foil,det);
+  let i=b.cards.findIndex(c=>sameEntry(c,want));
+  // removing without details: take from the most recently added copy of that card
+  if(i<0&&delta<0)for(let k=b.cards.length-1;k>=0;k--)if(norm(b.cards[k].name)===norm(name)){i=k;break}
+  if(i>=0){b.cards[i].qty+=delta;if(b.cards[i].qty<=0)b.cards.splice(i,1)}
+  else if(delta>0){want.qty=Math.min(999,delta);b.cards.push(want)}
   b.updated=Date.now();
   if(save)saveDecks();
-  return q;
+  return binderQty(name);
 }
-const binderQty=(name,foil)=>binderCards().filter(c=>norm(c.name)===norm(name)&&!!c.foil===!!foil).reduce((s,c)=>s+c.qty,0);
+const binderQty=name=>binderCards().filter(c=>norm(c.name)===norm(name)).reduce((s,c)=>s+c.qty,0);
 
 /* deck list parsing: "4 Name", "4x Name", "Name", headers like Sideboard, set codes like (2X2) 117 */
 /* Section headings people put in lists: "Main deck", "Sideboard:", "// Sideboard", "SIDEBOARD (15)", "~~Sideboard~~", "Creatures (16)"… */
@@ -482,12 +497,14 @@ function parseList(text,game,defaultBoard='main'){
     const m=l.match(/^(\d+)\s*[xX]?\s+(.+)$/);
     if(m){qty=+m[1];name=m[2]}
     const foil=/\*(f|e|foil)\*|\(foil\)|\[foil\]/i.test(name);
-    name=name.replace(/\s*\*[a-z]+\*/gi,'').replace(/\s*[\(\[]foil[\)\]]/gi,'')
-      .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9\-★]+)?\s*$/,'')
-      .replace(/\s+\[[A-Za-z0-9]{2,6}\](\s+[A-Za-z0-9\-★]+)?\s*$/,'');
+    name=name.replace(/\s*\*[a-z]+\*/gi,'').replace(/\s*[\(\[]foil[\)\]]/gi,'');
+    // keep the printing when the list names one: "Lightning Bolt (2X2) 117"
+    let set='',cn='';
+    const pm=name.match(/\s+[\(\[]([A-Za-z0-9]{2,6})[\)\]](?:\s+([A-Za-z0-9\-★]+))?\s*$/);
+    if(pm){set=pm[1].toLowerCase();cn=pm[2]||'';name=name.slice(0,pm.index)}
     name=name.replace(/\s+/g,' ').trim();
     if(!name||!qty)continue;
-    rows.push({name,qty,foil,board:b,block});inBlock=true;
+    rows.push({name,qty,foil,board:b,block,set:cn?set:'',cn});inBlock=true;
   }
   // MTGO-style lists have no headings: 60 cards, a blank line, then up to 15 sideboard cards
   if(!sawHeader&&defaultBoard==='main'){
@@ -499,15 +516,15 @@ function parseList(text,game,defaultBoard='main'){
   }
   const out=new Map();
   for(const r of rows){
-    const k=r.board+'|'+norm(r.name)+'|'+(r.foil?1:0);
+    const k=r.board+'|'+norm(r.name)+'|'+(r.foil?1:0)+'|'+r.set+'|'+r.cn;
     const ex=out.get(k);
-    if(ex)ex.qty+=r.qty;else out.set(k,{name:r.name,qty:r.qty,foil:r.foil,board:r.board});
+    if(ex)ex.qty+=r.qty;else{const c={name:r.name,qty:r.qty,foil:r.foil,board:r.board};if(r.set&&r.cn){c.set=r.set;c.cn=r.cn}out.set(k,c)}
   }
   return[...out.values()];
 }
-const boardText=(cards,b)=>cards.filter(c=>c.board===b).map(c=>`${c.qty} ${c.name}${c.foil?' *F*':''}`).join('\n');
+const boardText=(cards,b)=>cards.filter(c=>c.board===b).map(c=>`${c.qty} ${c.name}${c.set&&c.cn?` (${String(c.set).toUpperCase()}) ${c.cn}`:''}${c.foil?' *F*':''}`).join('\n');
 const listText=d=>{
-  const g=b=>d.cards.filter(c=>c.board===b).map(c=>`${c.qty} ${c.name}${c.foil?' *F*':''}`).join('\n');
+  const g=b=>boardText(d.cards,b);
   return[g('main'),d.cards.some(c=>c.board==='side')?'\nSideboard\n'+g('side'):'',d.cards.some(c=>c.board==='maybe')?'\nMaybeboard\n'+g('maybe'):''].join('\n').trim();
 };
 const countCards=(d,b)=>d.cards.filter(c=>!b||c.board===b).reduce((s,c)=>s+c.qty,0);
@@ -528,12 +545,60 @@ function ownedIndex(excludeId){
 const ownText=o=>`You own ${o.qty} · ${o.decks.join(', ')}`;
 
 /* =================== decks: pricing =================== */
-const isNM=c=>/^(nm|near mint|mint|nm\/m|nm-m)\b/i.test(String(c).trim());
 const PC_TTL=12*3600e3;
 let priceCache=store.get('cpf.pc',{});
-(function prune(){const now=Date.now();for(const k in priceCache)if(now-priceCache[k].t>PC_TTL)delete priceCache[k];store.set('cpf.pc',priceCache)})();
-const pcKey=(game,c,cond)=>`${game}|${norm(c.name)}|${c.foil?1:0}|${cond}`;
+(function prune(){const now=Date.now();for(const k in priceCache)if(now-priceCache[k].t>PC_TTL||!k.startsWith('v2|'))delete priceCache[k];store.set('cpf.pc',priceCache)})();
 
+/* ---- card details: printing (set + collector number), condition, language ---- */
+const CONDS=[['NM','Near Mint'],['LP','Lightly played'],['MP','Moderately played'],['HP','Heavily played'],['DMG','Damaged']];
+const COND_DEFAULT={NM:1,LP:.85,MP:.7,HP:.55,DMG:.4};
+const condMult=c=>{const m=store.get('cpf.condMult',COND_DEFAULT);return +(m[c]??COND_DEFAULT[c]??1)};
+const COND_RE={NM:/^(nm|near ?mint|mint|nm\/m|nm-m)\b/i,LP:/^(lp|sp|ex|pl|light|lightly|slightly|excellent|played)\b/i,MP:/^(mp|pl|moderately|played)\b/i,HP:/^(hp|heavily)\b/i,DMG:/^(dmg|d|damaged|poor)\b/i};
+const LANGS=[['en','English'],['ja','Japanese'],['de','German'],['fr','French'],['it','Italian'],['es','Spanish'],['pt','Portuguese'],['ko','Korean'],['ru','Russian'],['zhs','Chinese (Simplified)'],['zht','Chinese (Traditional)'],['ph','Phyrexian']];
+const LNAME=Object.fromEntries(LANGS);
+const LANG_WORD={ja:'japanese',de:'german',fr:'french',it:'italian',es:'spanish',pt:'portuguese',ko:'korean',ru:'russian',zhs:'chinese',zht:'chinese',ph:'phyrexian'};
+const condOf=e=>COND_RE[e.cond]?e.cond:'NM';
+const langOf=e=>LNAME[e.lang]?e.lang:'en';
+const prKey=e=>e.set&&e.cn?`${String(e.set).toLowerCase()}/${e.cn}`:'';
+const detailTag=e=>[e.set?String(e.set).toUpperCase()+(e.cn?' #'+e.cn:''):'',condOf(e)!=='NM'?condOf(e):'',langOf(e)!=='en'?langOf(e).toUpperCase():''].filter(Boolean).join(' · ');
+const NOT_LEGAL=/\b(WC\d{2}|WC9[6-9]|CED|CEI|30A)\b|World Championship|Collectors'? Edition|30th Anniversary|Oversized/i;
+
+/* printings: image, set name and that printing's own TCGplayer/Cardmarket prices */
+let printInfo=store.get('cpf.pi',{});
+function printFromCard(c){
+  const im=c.image_uris||c.card_faces?.[0]?.image_uris||{},p=c.prices||{},pu=c.purchase_uris||{};
+  return{name:c.name,set:c.set,setName:c.set_name,cn:c.collector_number,released:c.released_at,img:im.normal||im.small||'',sm:im.small||im.normal||'',
+    p:{usd:p.usd,usd_foil:p.usd_foil,usd_etched:p.usd_etched,eur:p.eur,eur_foil:p.eur_foil},tcg:pu.tcgplayer||'',cm:pu.cardmarket||'',finishes:c.finishes||[],t:Date.now()};
+}
+function savePrints(){const now=Date.now();for(const k in printInfo)if(now-printInfo[k].t>CI_TTL)delete printInfo[k];store.set('cpf.pi',printInfo)}
+async function loadPrints(entries,force){
+  const now=Date.now();
+  const need=[...new Set(entries.map(prKey).filter(Boolean))].filter(k=>force||!printInfo[k]||now-printInfo[k].t>PC_TTL);
+  for(let i=0;i<need.length;i+=75){
+    const ids=need.slice(i,i+75).map(k=>{const[set,cn]=k.split('/');return{set,collector_number:cn}});
+    try{
+      const r=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:ids})});
+      if(!r.ok)continue;
+      const d=await r.json();
+      for(const c of d.data||[])printInfo[`${c.set}/${c.collector_number}`]=printFromCard(c);
+    }catch{}
+  }
+  if(need.length)savePrints();
+}
+const printsList=new Map();// name -> printings, for the printing pickers
+async function loadPrintings(name){
+  const k=nameKey(name);if(printsList.has(k))return printsList.get(k);
+  const out=[];let u='https://api.scryfall.com/cards/search?'+new URLSearchParams({q:`!"${name.replace(/"/g,'')}" game:paper`,unique:'prints',order:'released',dir:'desc'});
+  for(let page=0;u&&page<4;page++){
+    const r=await scryFetch(u);if(!r.ok)break;const d=await r.json();
+    for(const c of d.data||[])out.push(printFromCard(c));
+    u=d.has_more?d.next_page:null;
+  }
+  printsList.set(k,out);
+  return out;
+}
+
+/* TCGplayer / Cardmarket: one printing's prices, or the cheapest printing when none is chosen */
 async function apiMtgCard(name,foil){
   const r=await scryFetch('https://api.scryfall.com/cards/search?'+new URLSearchParams({q:`!"${name.replace(/"/g,'')}" game:paper -border:gold -is:oversized -set:ced -set:cei -set:30a`,unique:'prints'}));
   if(r.status===404)return{tcg:{cad:null,reason:'Not found'},cm:{cad:null,reason:'Not found'}};
@@ -551,37 +616,91 @@ async function apiMtgCard(name,foil){
     cm:cm?{cad:toCad(cm.v,'eur'),orig:cm.v,cur:'eur',url:cm.url,label:'Cheapest printing: '+cm.label}:{cad:null,reason:'No price'},
   };
 }
-async function relayCard(storeId,name,game,foil,cond){
-  const base=settings.relay;
-  if(!base)return{cad:null,reason:'Set up store prices'};
-  let r;
-  try{r=await fetch(`${base}/price?`+new URLSearchParams({store:storeId,name,game}))}
-  catch{return{cad:null,reason:'Relay unreachable'}}
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)return{cad:null,reason:d.error?'Store error':'Relay error'};
-  const notLegal=/\b(WC\d{2}|WC9[6-9]|CED|CEI|30A)\b|World Championship|Collectors'? Edition|30th Anniversary|Oversized/i;
-  const lists=(d.listings||[]).filter(l=>(foil?l.foil:!l.foil)&&!(game==='mtg'&&notLegal.test(l.title)));
-  let best=null;
-  for(const l of lists)for(const v of l.variants||[]){
-    if(!v.available)continue;
-    if(cond==='nm'&&!isNM(v.cond)&&v.cond!=='Any')continue;
-    if(!best||v.price<best.cad)best={cad:v.price,url:l.url,label:`${l.title} · ${v.cond}`};
-  }
-  if(best)return best;
-  return{cad:null,reason:(d.listings||[]).length?(lists.length?'Out of stock':'No match'):'Not carried'};
+async function apiFor(e){
+  const k=prKey(e);
+  if(!k)return apiMtgCard(e.name,e.foil);
+  await loadPrints([e]);
+  const pi=printInfo[k];
+  if(!pi)return{tcg:{cad:null,reason:'Printing not found'},cm:{cad:null,reason:'Printing not found'}};
+  const u=e.foil?(pi.p.usd_foil||pi.p.usd_etched):pi.p.usd,eu=e.foil?pi.p.eur_foil:pi.p.eur;
+  const lab=`${pi.setName} #${pi.cn}`;
+  return{
+    tcg:u?{cad:toCad(+u,'usd'),orig:+u,cur:'usd',url:pi.tcg,label:lab}:{cad:null,reason:'No price for this printing'},
+    cm:eu?{cad:toCad(+eu,'eur'),orig:+eu,cur:'eur',url:pi.cm,label:lab}:{cad:null,reason:'No price for this printing'},
+  };
 }
-async function priceCard(game,c,cond,force){
-  const k=pcKey(game,c,cond);
+
+/* 401 Games / Face to Face listings through the relay (the relay caches each lookup for an hour) */
+const relayMem=new Map();
+async function relayListings(storeId,name,force){
+  const k=storeId+'|'+nameKey(name),hit=relayMem.get(k);
+  if(!force&&hit&&Date.now()-hit.t<PC_TTL)return hit.d;
+  const base=settings.relay;
+  if(!base)return{error:'Set up store prices'};
+  let r;
+  try{r=await fetch(`${base}/price?`+new URLSearchParams({store:storeId,name,game:'mtg'}))}catch{return{error:'Relay unreachable'}}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)return{error:d.error?'Store error':'Relay error'};
+  const res={listings:Array.isArray(d.listings)?d.listings:[]};
+  relayMem.set(k,{t:Date.now(),d:res});
+  return res;
+}
+/* Pick the store listing that matches a card's printing, foil, language and condition.
+   mode "buy": cheapest copy in stock (deck pricing, using the Near Mint / any condition setting).
+   mode "value": the listed price for the card's own condition, in stock or not (binder value). */
+function pickStore(storeId,res,e,mode){
+  if(res.error)return{cad:null,reason:res.error};
+  const all=res.listings||[];
+  if(!all.length)return{cad:null,reason:'Not carried'};
+  const pi=printInfo[prKey(e)];
+  let ls=all.filter(l=>e.foil?l.foil:!l.foil);
+  if(pi)ls=ls.filter(l=>storeId==='401'?String(l.title).toUpperCase().includes('('+String(pi.set).toUpperCase()+')'):norm(l.title).includes('['+norm(pi.setName)+']'));
+  else ls=ls.filter(l=>!NOT_LEGAL.test(l.title));
+  if(!ls.length)return{cad:null,reason:pi?'This printing not listed':e.foil?'No foil listed':'No match'};
+  const lw=LANG_WORD[langOf(e)];
+  ls=ls.filter(l=>{const t=norm(l.title);return lw?t.includes(lw):!Object.values(LANG_WORD).some(w=>t.includes(w))});
+  if(!ls.length)return{cad:null,reason:`No ${LNAME[langOf(e)]} copy listed`};
+  const want=mode==='buy'?(settings.cond==='nm'?'NM':null):condOf(e);
+  let best=null;
+  for(const l of ls)for(const v of l.variants||[]){
+    if(mode==='buy'&&!v.available)continue;
+    if(want&&v.cond!=='Any'&&!COND_RE[want].test(String(v.cond).trim()))continue;
+    if(!best||v.price<best.cad)best={cad:v.price,url:l.url,label:`${l.title} · ${v.cond}${v.available?'':' (out of stock)'}`};
+  }
+  // value mode: no listing in that condition, so estimate from the Near Mint price
+  if(!best&&mode==='value'&&want&&want!=='NM')for(const l of ls)for(const v of l.variants||[]){
+    if(!COND_RE.NM.test(String(v.cond).trim()))continue;
+    const p=v.price*condMult(want);
+    if(!best||p<best.cad)best={cad:p,url:l.url,label:`${l.title} · NM × ${Math.round(condMult(want)*100)}%`,est:true};
+  }
+  return best||{cad:null,reason:mode==='buy'?'Out of stock':'No price'};
+}
+const entryKey=(e,mode)=>`v2|${mode}|${nameKey(e.name)}|${prKey(e)}|${e.foil?1:0}|${mode==='value'?condOf(e)+'|'+langOf(e):settings.cond}`;
+async function priceEntry(e,mode,force){
+  const k=entryKey(e,mode);
   if(!force&&priceCache[k]&&Date.now()-priceCache[k].t<PC_TTL)return priceCache[k].r;
-  const [api,a401,af2f]=await Promise.all([
-    apiMtgCard(c.name,c.foil).catch(e=>({tcg:{cad:null,reason:'Error',err:e.message},cm:{cad:null,reason:'Error',err:e.message}})),
-    relayCard('401',c.name,game,c.foil,cond),
-    relayCard('f2f',c.name,game,c.foil,cond),
+  const[api,r401,rf2f]=await Promise.all([
+    apiFor(e).catch(err=>({tcg:{cad:null,reason:'Error',err:err.message},cm:{cad:null,reason:'Error',err:err.message}})),
+    relayListings('401',e.name,force),relayListings('f2f',e.name,force),
   ]);
-  const r={'401':a401,f2f:af2f,tcg:api.tcg,cm:api.cm};
-  const relayDown=!settings.relay||['Relay unreachable','Relay error'].includes(a401.reason);
+  // marketplace prices are near-mint, mostly English: adjust for condition when valuing
+  const adj=x=>{
+    if(x.cad==null)return x;
+    let o={...x};
+    if(mode==='value'&&condOf(e)!=='NM'){o.cad=x.cad*condMult(condOf(e));o.est=true;o.label=`${x.label||''} · ${condOf(e)} ≈ ${Math.round(condMult(condOf(e))*100)}% of NM`}
+    if(langOf(e)!=='en')o.label=`${o.label||''} · priced as English`;
+    return o;
+  };
+  const r={tcg:adj(api.tcg),cm:adj(api.cm),'401':pickStore('401',r401,e,mode),f2f:pickStore('f2f',rf2f,e,mode)};
+  const relayDown=!settings.relay||r401.error==='Relay unreachable'||r401.error==='Relay error';
   if(!relayDown&&api.tcg.reason!=='Error'){priceCache[k]={t:Date.now(),r};store.set('cpf.pc',priceCache)}
   return r;
+}
+/* deck pricing: cheapest printing, or the printing in the list when "As listed" is chosen */
+const deckPrinting=()=>store.get('cpf.deckPrint','cheapest');
+function priceCard(game,c,cond,force){
+  const listed=deckPrinting()==='listed'&&c.set&&c.cn;
+  return priceEntry({name:c.name,foil:c.foil,set:listed?c.set:'',cn:listed?c.cn:''},'buy',force);
 }
 async function runPool(items,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,items.length)},async()=>{while(i<items.length){const k=i++;await fn(items[k],k)}}))}
 
@@ -699,7 +818,7 @@ function openCard(c){
       ${c.updated?`<p class="meta">Prices updated ${esc(c.updated)}</p>`:''}
       <p class="meta">Converted at 1 USD = ${state.fx.usd.toFixed(4)} CAD, 1 EUR = ${state.fx.eur.toFixed(4)} CAD.</p>
       <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
-      <div class="binrow">In your binder <button type="button" data-bin="-1" aria-label="Remove one from binder">−</button><b id="binQty">${binderQty(c.name,false)}</b><button type="button" data-bin="1" aria-label="Add one to binder">+</button></div>
+      <div class="binrow">In your binder <button type="button" data-bin="-1" aria-label="Remove one from binder">−</button><b id="binQty">${binderQty(c.name)}</b><button type="button" data-bin="1" aria-label="Add one to binder">+</button></div>
       ${myDecks.length?`<div class="adddeck"><select id="addTo" aria-label="Deck">${myDecks.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select><button class="btn" type="button" id="addBtn">Add 1 to deck</button></div>`:''}
     </div></div>`;
   const dlg=$('#dlg');
@@ -766,7 +885,10 @@ function settingsPanel(){
     <p class="meta">Your decks are saved in a small database on your relay, so your phone and computer show the same decks. Enter the same sync key on each device. It must match the SYNC_KEY secret on the relay.</p>
     <div class="row"><input id="syncKey" type="password" style="flex:1;min-width:220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px" placeholder="Sync key" value="${esc(store.get('cpf.syncKey',''))}" autocomplete="off" aria-label="Sync key"><button class="btn" id="saveSync" type="button">Save and sync</button></div>
     <p id="syncMsg" class="meta">${esc(syncOn()?store.get('cpf.syncMsg','Not synced yet'):'Sync is off.')}</p>
-    <h3 style="margin-top:18px">Shipping per store</h3>
+    <h3 style="margin-top:18px">Condition discounts</h3>
+    <p class="meta">TCGplayer and Cardmarket give one near-mint market price, so played cards are valued at this share of it. 401 Games and Face to Face use their own price for each condition.</p>
+    <div class="row">${CONDS.filter(([k])=>k!=='NM').map(([k,l])=>`<label class="field" style="flex:1;min-width:110px">${esc(l)} (%)<input type="number" inputmode="numeric" min="5" max="100" step="1" data-cm="${k}" value="${Math.round(condMult(k)*100)}"></label>`).join('')}</div>
+    <h3 style="margin-top:6px">Shipping per store</h3>
     <p class="meta">Added once for every store you buy from, so a mix of stores pays shipping more than once. Leave at 0 to ignore shipping.</p>
     <div class="row">${STORES.map(st=>`<label class="field" style="flex:1;min-width:130px">${esc(st.name)}<input type="number" inputmode="decimal" min="0" step="0.01" data-ship="${st.id}" value="${+s[st.id]||0}"></label>`).join('')}</div>
     <h3 style="margin-top:6px">Backup</h3>
@@ -822,7 +944,7 @@ function viewEditor(id){
   $('#edForm').addEventListener('submit',e=>{
     e.preventDefault();
     const cards=[];
-    for(const c of readAll()){const ex=cards.find(x=>x.board===c.board&&!!x.foil===!!c.foil&&norm(x.name)===norm(c.name));if(ex)ex.qty+=c.qty;else cards.push(c)}
+    for(const c of readAll()){const ex=cards.find(x=>x.board===c.board&&!!x.foil===!!c.foil&&norm(x.name)===norm(c.name)&&prKey(x)===prKey(c));if(ex)ex.qty+=c.qty;else cards.push(c)}
     const name=$('#edName').value.trim();
     if(!name){$('#edName').focus();return}
     if(!cards.length){$('#edPreview').textContent='Add at least one card.';return}
@@ -864,6 +986,7 @@ function viewDeck(id,autoPrice){
         <div class="seg" role="group" aria-label="Condition"><button type="button" data-cond="nm" aria-pressed="${cond==='nm'}">Near Mint</button><button type="button" data-cond="any" aria-pressed="${cond==='any'}">Any condition</button></div>
         ${countCards(d,'side')?`<label><input type="checkbox" id="incSide" ${settings.incSide?'checked':''}> Include sideboard (${countCards(d,'side')})</label>`:''}
         ${owned?'':`<label><input type="checkbox" id="skipOwn" ${settings.skipOwned?'checked':''}> Skip cards I already own</label>`}
+        ${d.cards.some(c=>prKey(c))?`<div class="seg" role="group" aria-label="Printings"><button type="button" data-dp="cheapest" aria-pressed="${deckPrinting()==='cheapest'}">Cheapest printing</button><button type="button" data-dp="listed" aria-pressed="${deckPrinting()==='listed'}">Printings as listed</button></div>`:''}
         <span class="meta">Mix from:</span>${STORES.map(s=>`<label><input type="checkbox" data-mix="${s.id}" ${mix.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
       </div>
       <div class="row" style="margin-top:12px"><button class="btn gold" id="priceBtn" type="button">${deckPrices[d.id]?'Refresh prices':'Check prices'}</button>
@@ -875,6 +998,7 @@ function viewDeck(id,autoPrice){
     <div class="row" style="margin-top:28px"><button class="btn alt" id="copyList" type="button">Copy deck list</button><button class="btn danger" id="delBtn" type="button">Delete deck</button></div>`;
 
   V.querySelectorAll('[data-cond]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.cond',b.dataset.cond);delete deckPrices[d.id];viewDeck(d.id,true)}));
+  V.querySelectorAll('[data-dp]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.deckPrint',b.dataset.dp);delete deckPrices[d.id];viewDeck(d.id,true)}));
   $('#skipOwn')?.addEventListener('change',e=>{store.set('cpf.skipOwned',e.target.checked);showResult(d)});
   // sideboard cards not priced yet get fetched when it's switched back on
   $('#incSide')?.addEventListener('change',e=>{store.set('cpf.incSide',e.target.checked);if(!deckPrices[d.id])return;
@@ -906,7 +1030,7 @@ function viewDeck(id,autoPrice){
       return}
     const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card);
   });
-  loadCardInfo(d.cards.map(c=>c.name)).then(changed=>{if(changed&&$('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
+  Promise.all([loadCardInfo(d.cards.map(c=>c.name)),loadPrints(d.cards)]).then(([changed])=>{if($('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
   $('#statusBtn').addEventListener('click',()=>{d.status=owned?'planning':'owned';d.updated=Date.now();saveDecks();toast(d.status==='owned'?'Marked as owned. These cards now count as yours.':'Marked as planning');viewDeck(d.id)});
   $('#copyList').addEventListener('click',()=>copy(listText(d)));
   const del=$('#delBtn');
@@ -985,7 +1109,8 @@ function renderCards(d){
   if(lay==='visual'){
     pane.innerHTML=intro+`<div class="vcols">${groups.map(g=>`<section class="vcol"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="vstack">${g.cards.map(c=>{
       const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));
-      const img=ci?.img?`<img loading="lazy" src="${url(ci.img)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`;
+      const pim=printInfo[prKey(c)]?.img||ci?.img;
+      const img=pim?`<img loading="lazy" src="${url(pim)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`;
       const foil=c.foil?'<span class="f">FOIL</span>':'';
       const ill=bad.find(b=>nameKey(b.name)===nameKey(c.name))?'<span class="f" style="background:#b80f2a;color:#fff">NOT LEGAL</span>':'';
       if(!every)return`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.qty+' × '+c.name)}">${img}<span class="bd"><span class="q">${c.qty}</span>${ill}${foil}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`;
@@ -996,7 +1121,7 @@ function renderCards(d){
   }
   pane.innerHTML=intro+groups.map(g=>`<section class="cgroup"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="lrows">${g.cards.map(c=>{
     const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));const pr=cheapest(c);
-    return`<button class="lrow" type="button" data-card="${esc(c.name)}"><span class="qq">${c.qty}</span>${ci?.sm?`<img loading="lazy" src="${url(ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}${c.foil?' <span class="tag">Foil</span>':''}</span><br><span class="ty">${esc(ci?.type||'')}${o?` · <b style="color:var(--ink)">${esc(ownText(o))}</b>`:''}</span></span><span class="pr">${pr!=null?fmt(pr):''}</span></button>`}).join('')}</div></section>`).join('');
+    return`<button class="lrow" type="button" data-card="${esc(c.name)}"><span class="qq">${c.qty}</span>${(printInfo[prKey(c)]?.sm||ci?.sm)?`<img loading="lazy" src="${url(printInfo[prKey(c)]?.sm||ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}${c.foil?' <span class="tag">Foil</span>':''}</span><br><span class="ty">${esc(ci?.type||'')}${prKey(c)?' · '+esc(String(c.set).toUpperCase()+' #'+c.cn):''}${o?` · <b style="color:var(--ink)">${esc(ownText(o))}</b>`:''}</span></span><span class="pr">${pr!=null?fmt(pr):''}</span></button>`}).join('')}</div></section>`).join('');
 }
 
 function showOwnedOnly(d){
@@ -1118,6 +1243,7 @@ V.addEventListener('click',async e=>{
 V.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.ship){const s=store.get('cpf.ship',{});s[t.dataset.ship]=Math.max(0,+t.value||0);store.set('cpf.ship',s)}
+  if(t.dataset.cm){const m={...COND_DEFAULT,...store.get('cpf.condMult',{})};m[t.dataset.cm]=Math.max(.05,Math.min(1,(+t.value||0)/100));store.set('cpf.condMult',m);for(const k in priceCache)if(k.startsWith('v2|value|'))delete priceCache[k];store.set('cpf.pc',priceCache);binPrices={}}
   if(t.id==='imp'&&t.files[0]){
     try{
       const d=JSON.parse(await t.files[0].text());
@@ -1127,7 +1253,7 @@ V.addEventListener('change',async e=>{
       for(const x of list){
         if(!x||!x.id||!x.name||!Array.isArray(x.cards))continue;
         const clean={id:String(x.id),name:String(x.name).slice(0,80),game:'mtg',status:x.status==='owned'?'owned':'planning',format:FNAME[x.format]?x.format:'',
-          cards:x.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name).slice(0,150),qty:Math.max(1,Math.min(999,parseInt(c.qty)||1)),foil:!!c.foil,board:['main','side','maybe'].includes(c.board)?c.board:'main'})),
+          cards:x.cards.filter(c=>c&&c.name).map(c=>({...makeEntry(String(c.name).slice(0,150),Math.max(1,Math.min(999,parseInt(c.qty)||1)),!!c.foil,{set:/^[a-z0-9]{2,8}$/i.test(c.set||'')?c.set:'',cn:String(c.cn||'').slice(0,12),cond:c.cond,lang:c.lang}),board:['main','side','maybe'].includes(c.board)?c.board:'main'})),
           created:+x.created||Date.now(),updated:Math.max(+x.updated||0,Date.now())};
         const i=decks.findIndex(y=>y.id===clean.id);
         if(i>=0)decks[i]=clean;else decks.push(clean);n++;
@@ -1209,23 +1335,50 @@ async function viewMeta(fmt){
 /* =================== binder =================== */
 const B=$('#viewBinder');
 let binFilter='';
+const condOptions=sel=>CONDS.map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(l)} (${k})</option>`).join('');
+const langOptions=sel=>LANGS.map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(l)}</option>`).join('');
+const printOptions=(list,sel)=>`<option value="">Any printing (cheapest)</option>`+list.map(p=>`<option value="${esc(p.set+'/'+p.cn)}" ${p.set+'/'+p.cn===sel?'selected':''}>${esc(p.setName)} (${esc(String(p.set).toUpperCase())}) #${esc(p.cn)}${p.released?' · '+esc(p.released.slice(0,4)):''}</option>`).join('');
+async function fillPrintings(selEl,imgEl,name,current){
+  selEl.innerHTML=`<option value="${esc(current||'')}">Loading printings…</option>`;selEl.disabled=true;
+  let list=[];try{list=await loadPrintings(name)}catch{}
+  selEl.innerHTML=printOptions(list,current||'');selEl.disabled=false;
+  const show=()=>{const p=list.find(x=>x.set+'/'+x.cn===selEl.value);if(imgEl){imgEl.src=p?.sm||cardInfo[nameKey(name)]?.sm||'';imgEl.hidden=!imgEl.src}};
+  selEl.onchange=show;show();
+  return list;
+}
+function rememberPrint(name,key){
+  if(!key)return;
+  const p=(printsList.get(nameKey(name))||[]).find(x=>x.set+'/'+x.cn===key);
+  if(p){printInfo[key]=p;savePrints()}
+}
 function viewBinder(){
   B.innerHTML=`
     <div class="dhead"><div><h2>Binder</h2><div class="bsum" id="bsum"></div></div></div>
     <form class="panel" id="binAdd" autocomplete="off">
       <h3>Add cards</h3>
-      <div class="addrow">
-        <input id="binName" list="binNames" placeholder="Card name" aria-label="Card name" enterkeyhint="done">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start">
+        <div>
+          <input id="binName" list="binNames" placeholder="Card name" aria-label="Card name" enterkeyhint="done" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px">
+          <div class="dgrid" style="margin-top:10px">
+            <label class="field">Printing<select id="binPrint" disabled><option value="">Type a card name first</option></select></label>
+            <label class="field">Condition<select id="binCond">${condOptions('NM')}</select></label>
+            <label class="field">Language<select id="binLang">${langOptions('en')}</select></label>
+          </div>
+        </div>
+        <img id="binPrev" alt="" hidden style="width:84px;border-radius:5px;display:block">
+      </div>
+      <div class="addrow" style="margin-top:4px">
         <input id="binN" type="number" inputmode="numeric" min="1" max="999" value="1" aria-label="Copies">
         <label class="chk"><input type="checkbox" id="binFoil"> Foil</label>
         <button class="btn" type="submit">Add</button>
       </div>
       <datalist id="binNames"></datalist>
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:36px">Paste a list instead</summary>
-        <label class="field" style="margin-top:8px">One card per line, like a deck list: “4 Name”, “4x Name” or “Name”<textarea id="binList" spellcheck="false" placeholder="4 Lightning Bolt&#10;2x Thoughtseize&#10;Sol Ring *F*"></textarea></label>
+        <label class="field" style="margin-top:8px">One card per line, like a deck list: “4 Name”, “4x Name” or “Name”. Add “(SET) number” to record the printing, as Arena and Moxfield exports do.<textarea id="binList" spellcheck="false" placeholder="4 Lightning Bolt (2X2) 117&#10;2x Thoughtseize&#10;Sol Ring *F*"></textarea></label>
+        <div class="dgrid"><label class="field">Condition for these<select id="binListCond">${condOptions('NM')}</select></label><label class="field">Language for these<select id="binListLang">${langOptions('en')}</select></label></div>
         <button class="btn alt" type="button" id="binListAdd">Add all to binder</button>
       </details>
-      <p class="meta" style="margin:10px 0 0">Cards in decks you mark as owned already count as yours, so only add cards that aren't in those decks. Tap any card to change how many you have.</p>
+      <p class="meta" style="margin:10px 0 0">Cards in decks you mark as owned already count as yours, so only add cards that aren't in those decks. Tap a card in your binder to change its printing, condition, language or count.</p>
     </form>
     <div class="panel" id="binValue"></div>
     <div class="bctl">
@@ -1240,81 +1393,156 @@ function viewBinder(){
   hydrateBinPrices();
   renderBinderValue();
   renderBinderGrid();
-  loadCardInfo(binderEntries(true).map(e=>e.name)).then(ch=>{if(ch&&location.hash==='#binder'){renderBinderGrid();renderBinderValue()}});
+  const all=binderEntries(true);
+  Promise.all([loadCardInfo(all.map(e=>e.name)),loadPrints(all)]).then(()=>{if(location.hash==='#binder'){hydrateBinPrices();renderBinderGrid();renderBinderValue()}});
   $('#binValue').addEventListener('click',e=>{
     if(e.target.closest('#valBtn'))calcBinderValue(!!e.target.closest('#valBtn').dataset.refresh);
+    const en=e.target.closest('[data-entry]');if(en){openEntry(+en.dataset.entry);return}
     const li=e.target.closest('[data-card]');if(li)openDeckCard(li.dataset.card);
   });
   $('#binValue').addEventListener('change',e=>{if(e.target.id==='valSrc'){store.set('cpf.valSrc',e.target.value);renderBinderValue();renderBinderGrid()}});
 
-  let acT;
+  // name -> autocomplete, then load that card's printings for the picker
+  let acT,prT,resolved='';
+  const resolveName=async()=>{
+    const q=$('#binName').value.trim();if(q.length<2)return'';
+    try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:q}));if(!r.ok)return'';const c=await r.json();
+      cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c);store.set('cpf.ci',cardInfo);return c.name}catch{return''}
+  };
+  const loadPicker=async()=>{const n=await resolveName();if(!n||n===resolved)return;resolved=n;await fillPrintings($('#binPrint'),$('#binPrev'),n,'')};
   $('#binName').addEventListener('input',e=>{
-    clearTimeout(acT);const q=e.target.value.trim();if(q.length<2)return;
+    clearTimeout(acT);clearTimeout(prT);const q=e.target.value.trim();if(q.length<2)return;
     acT=setTimeout(async()=>{try{const r=await scryFetch('https://api.scryfall.com/cards/autocomplete?'+new URLSearchParams({q}));const d=await r.json();
       $('#binNames').innerHTML=(d.data||[]).slice(0,12).map(n=>`<option value="${esc(n)}"></option>`).join('')}catch{}},250);
+    prT=setTimeout(loadPicker,700);
   });
+  $('#binName').addEventListener('change',loadPicker);
   $('#binAdd').addEventListener('submit',async e=>{
     e.preventDefault();
-    const name=$('#binName').value.trim();if(!name){$('#binName').focus();return}
+    if(!$('#binName').value.trim()){$('#binName').focus();return}
+    const exact=resolved&&norm(resolved).startsWith(norm($('#binName').value.trim()).slice(0,3))?resolved:await resolveName();
+    if(!exact){toast('Card not found on Scryfall. Check the spelling.');return}
     const n=Math.max(1,Math.min(999,parseInt($('#binN').value)||1)),foil=$('#binFoil').checked;
-    // use Scryfall's spelling of the name when it finds the card
-    let exact=name;
-    try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:name}));if(r.ok){const c=await r.json();exact=c.name;cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c);store.set('cpf.ci',cardInfo)}else{toast('Card not found on Scryfall. Check the spelling.');return}}catch{}
-    const q=binderAdd(exact,n,foil);
-    toast(`${exact}: you now have ${q}${foil?' foil':''} in your binder`);
-    $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;
+    const pk=resolved===exact?$('#binPrint').value:'';
+    const[set,cn]=pk?pk.split('/'):['',''];
+    rememberPrint(exact,pk);
+    const det={set,cn,cond:$('#binCond').value,lang:$('#binLang').value};
+    binderAdd(exact,n,foil,true,det);
+    const tag=detailTag(makeEntry(exact,n,foil,det));
+    toast(`Added ${n} × ${exact}${tag?' ('+tag+')':''}${foil?' foil':''}`);
+    $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;resolved='';
+    $('#binPrint').innerHTML='<option value="">Type a card name first</option>';$('#binPrint').disabled=true;$('#binPrev').hidden=true;
     renderBinderGrid();
     if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
   });
   $('#binListAdd').addEventListener('click',()=>{
     const cards=parseList($('#binList').value,'mtg');
     if(!cards.length){toast('Paste at least one card');return}
-    for(const c of cards)binderAdd(c.name,c.qty,c.foil,false);
+    const cond=$('#binListCond').value,lang=$('#binListLang').value;
+    for(const c of cards)binderAdd(c.name,c.qty,c.foil,false,{set:c.set,cn:c.cn,cond,lang});
     saveDecks();
     const n=cards.reduce((s,c)=>s+c.qty,0);
     toast(`Added ${n} card${n===1?'':'s'} to your binder`);
     $('#binList').value='';
     renderBinderGrid();
-    if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
-    loadCardInfo(cards.map(c=>c.name)).then(ch=>{
+    Promise.all([loadCardInfo(cards.map(c=>c.name)),loadPrints(cards)]).then(()=>{
       if(location.hash!=='#binder')return;
-      if(ch)renderBinderGrid();
+      renderBinderGrid();
+      if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
       const bad=cards.filter(c=>cardInfo[nameKey(c.name)]?.missing).map(c=>c.name);
+      const badPrint=cards.filter(c=>prKey(c)&&!printInfo[prKey(c)]&&!cardInfo[nameKey(c.name)]?.missing).map(c=>`${c.name} (${String(c.set).toUpperCase()}) ${c.cn}`);
       if(bad.length)toast(`Not found on Scryfall, check the spelling: ${bad.slice(0,3).join(', ')}${bad.length>3?'…':''}`);
+      else if(badPrint.length)toast(`Printing not found, check set and number: ${badPrint.slice(0,2).join(', ')}${badPrint.length>2?'…':''}`);
     });
   });
   $('#binQ').addEventListener('input',e=>{binFilter=e.target.value;renderBinderGrid()});
   $('#binSort').addEventListener('change',e=>{store.set('cpf.binSort',e.target.value);renderBinderGrid()});
   $('#binEvery').addEventListener('change',e=>{store.set('cpf.binEvery',e.target.checked);renderBinderGrid()});
-  $('#binDecks').addEventListener('change',e=>{store.set('cpf.binDecks',e.target.checked);hydrateBinPrices();renderBinderValue();renderBinderGrid();loadCardInfo(binderEntries(true).map(x=>x.name)).then(ch=>{if(ch)renderBinderGrid()})});
-  $('#binGrid').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
+  $('#binDecks').addEventListener('change',e=>{store.set('cpf.binDecks',e.target.checked);hydrateBinPrices();renderBinderValue();renderBinderGrid();const all=binderEntries(true);Promise.all([loadCardInfo(all.map(x=>x.name)),loadPrints(all)]).then(()=>renderBinderGrid())});
+  $('#binGrid').addEventListener('click',e=>{const en=e.target.closest('[data-entry]');if(en){openEntry(+en.dataset.entry);return}const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
 }
+
+/* edit one binder entry: printing, condition, language, foil, count; shows what that copy is worth */
+async function openEntry(i){
+  const b=deckById(BINDER_ID);const c=b?.cards[i];if(!c)return;
+  const pi=printInfo[prKey(c)],ci=cardInfo[nameKey(c.name)]||{};
+  $('#dlgBody').innerHTML=`<div class="dl">
+    <div><img id="enImg" src="${url(pi?.img||ci.img||'')}" alt="${esc(c.name)} card" ${pi?.img||ci.img?'':'hidden'}></div>
+    <div>
+      <h2>${esc(c.name)}</h2>
+      <p class="meta">In your binder${detailTag(c)?' · '+esc(detailTag(c)):''}${c.foil?' · Foil':''}</p>
+      <div class="dgrid" style="margin-top:12px">
+        <label class="field" style="grid-column:1/-1">Printing<select id="enPrint"><option value="${esc(prKey(c))}">Loading printings…</option></select></label>
+        <label class="field">Condition<select id="enCond">${condOptions(condOf(c))}</select></label>
+        <label class="field">Language<select id="enLang">${langOptions(langOf(c))}</select></label>
+      </div>
+      <div class="binrow" style="margin-top:4px">Copies <button type="button" data-q="-1" aria-label="One fewer">−</button><b id="enQty">${c.qty}</b><button type="button" data-q="1" aria-label="One more">+</button>
+        <label style="display:flex;gap:6px;align-items:center;margin-left:auto;font-weight:600"><input type="checkbox" id="enFoil" ${c.foil?'checked':''}> Foil</label></div>
+      <div class="row" style="margin-top:12px"><button class="btn" type="button" id="enSave">Save changes</button><button class="btn danger" type="button" id="enDel">Remove</button><button class="btn alt" type="button" id="enMore">Card details</button></div>
+      <h3 style="margin-top:18px;font-size:17px">Value of one copy</h3>
+      <div id="enPrices" class="meta">Checking prices…</div>
+    </div></div>`;
+  const dlg=$('#dlg');if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');
+  let qty=c.qty;
+  $('#dlgBody').querySelectorAll('[data-q]').forEach(btn=>btn.onclick=()=>{qty=Math.max(0,Math.min(999,qty+(+btn.dataset.q)));$('#enQty').textContent=qty});
+  const current=()=>{const pk=$('#enPrint').value;const[set,cn]=pk?pk.split('/'):['',''];return makeEntry(c.name,qty,$('#enFoil').checked,{set,cn,cond:$('#enCond').value,lang:$('#enLang').value})};
+  let seq=0;
+  const showPrices=async()=>{
+    const my=++seq;
+    const e=current();const box=$('#enPrices');if(!box)return;box.textContent='Checking prices…';
+    const pk=prKey(e);if(pk)rememberPrint(e.name,pk);
+    const r=await priceEntry(e,'value',false);
+    if(!$('#enPrices')||my!==seq)return;
+    box.innerHTML=`<ul class="topv" style="margin:0">${VAL_SRC.map(([id,l])=>{const x=r[id]||{};return`<li style="cursor:default;grid-template-columns:minmax(0,1fr) auto"><span><b style="color:var(--ink)">${esc(l)}</b><br><span class="meta">${esc(x.cad!=null?(x.label||''):(x.reason||'No price'))}</span></span><b style="color:var(--ink)">${x.cad!=null?(x.est?'≈ ':'')+fmt(x.cad):'—'}</b></li>`}).join('')}</ul>`;
+  };
+  fillPrintings($('#enPrint'),null,c.name,prKey(c)).then(list=>{
+    const upd=()=>{const p=list.find(x=>x.set+'/'+x.cn===$('#enPrint').value);const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()};
+    $('#enPrint').onchange=upd;
+  });
+  ['enCond','enLang','enFoil'].forEach(id=>$('#'+id).addEventListener('change',showPrices));
+  showPrices();
+  $('#enDel').onclick=()=>{b.cards.splice(i,1);b.updated=Date.now();saveDecks();$('#dlg').close();toast(`Removed ${c.name}`);renderBinderGrid();renderBinderValue()};
+  $('#enMore').onclick=()=>openDeckCard(c.name);
+  $('#enSave').onclick=()=>{
+    const e=current();
+    if(!qty){b.cards.splice(i,1)}
+    else{
+      const j=b.cards.findIndex((x,k)=>k!==i&&sameEntry(x,e));
+      if(j>=0){b.cards[j].qty=Math.min(999,b.cards[j].qty+qty);b.cards.splice(i,1)}
+      else b.cards[i]=e;
+    }
+    b.updated=Date.now();saveDecks();$('#dlg').close();toast('Saved');
+    renderBinderGrid();
+    if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
+  };
+}
+
 function binderEntries(withDecks){
-  const list=binderCards().map((c,i)=>({name:c.name,qty:c.qty,foil:!!c.foil,from:null,i}));
-  if(withDecks)for(const d of realDecks()){if(d.status!=='owned')continue;for(const c of d.cards)if(c.board!=='maybe')list.push({name:c.name,qty:c.qty,foil:!!c.foil,from:d.name,i:-1})}
+  const list=binderCards().map((c,i)=>({...c,foil:!!c.foil,from:null,i}));
+  if(withDecks)for(const d of realDecks()){if(d.status!=='owned')continue;for(const c of d.cards)if(c.board!=='maybe')list.push({name:c.name,qty:c.qty,foil:!!c.foil,set:c.set,cn:c.cn,from:d.name,i:-1})}
   return list;
 }
 /* ---- binder value: every card priced with the same sources as decks, cheapest printing, in CAD ---- */
 const VAL_SRC=[['tcg','TCGplayer (US market)'],['cm','Cardmarket (EU trend)'],['401','401 Games'],['f2f','Face to Face']];
 let binPrices={},binValRun=0,binValBusy=false;
-const pkey=e=>norm(e.name)+'|'+(e.foil?1:0);
+const pkey=e=>entryKey(e,'value');
 const valSrc=()=>store.get('cpf.valSrc','tcg');
 const unitValue=(e,src=valSrc())=>binPrices[pkey(e)]?.[src]?.cad??null;
 function hydrateBinPrices(){
-  const cond=settings.cond,now=Date.now();
+  const now=Date.now();
   for(const e of binderEntries(store.get('cpf.binDecks',false))){
-    const k=pcKey('mtg',e,cond);
-    if(!binPrices[pkey(e)]&&priceCache[k]&&now-priceCache[k].t<PC_TTL)binPrices[pkey(e)]=priceCache[k].r;
+    const k=pkey(e);
+    if(!binPrices[k]&&priceCache[k]&&now-priceCache[k].t<PC_TTL)binPrices[k]=priceCache[k].r;
   }
 }
 async function calcBinderValue(force){
   const my=++binValRun;binValBusy=true;
   const uniq=new Map();
-  for(const e of binderEntries(store.get('cpf.binDecks',false)))if(!uniq.has(pkey(e)))uniq.set(pkey(e),{name:e.name,foil:e.foil});
+  for(const e of binderEntries(store.get('cpf.binDecks',false)))if(!uniq.has(pkey(e)))uniq.set(pkey(e),e);
   const items=[...uniq.entries()];let done=0;
   const tick=()=>{const t=$('#valProg');if(t)t.innerHTML=`<div class="prog"><i style="width:${items.length?done/items.length*100:100}%"></i></div><div class="meta">Pricing ${done} of ${items.length} cards…</div>`};
   renderBinderValue();tick();
-  await runPool(items,4,async([k,c])=>{const r=await priceCard('mtg',c,settings.cond,force);if(my!==binValRun)return;binPrices[k]=r;done++;tick()});
+  await runPool(items,4,async([k,c])=>{const r=await priceEntry(c,'value',force);if(my!==binValRun)return;binPrices[k]=r;done++;tick()});
   if(my!==binValRun)return;
   binValBusy=false;
   const sum=valueTotals();store.set('cpf.binVal',{t:Date.now(),withDecks:store.get('cpf.binDecks',false),totals:sum.totals});
@@ -1357,9 +1585,9 @@ function renderBinderValue(){
     </div>
     <div class="sum" style="margin-top:14px">${VAL_SRC.map(([id,l])=>`<div class="srow ${id===src?'best':''}"><div class="nm">${esc(l)}</div><div class="bar2"><i style="width:${V2.totals[id]?Math.max(2,V2.totals[id]/max*100):0}%"></i></div><b>${V2.totals[id]?fmt(V2.totals[id]):'—'}</b>
       <div class="miss">${(id==='401'||id==='f2f')&&relayOff?'Needs the price relay (Decks → Settings)':V2.missing[id]?`${V2.missing[id]} card${V2.missing[id]>1?'s':''} not priced or out of stock`:'Every card priced'}</div></div>`).join('')}</div>
-    ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};return`<li data-card="${esc(e.name)}">${c.sm?`<img src="${url(c.sm)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
+    ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};const im=printInfo[prKey(e)]?.sm||c.sm;return`<li ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`}>${im?`<img src="${url(im)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${detailTag(e)?' · '+esc(detailTag(e)):''}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
     <div class="row" style="margin-top:14px">${btn(binValBusy?'Calculating…':'Refresh prices',true)}</div><div id="valProg"></div>
-    <p class="meta" style="margin:10px 0 0">Each card is valued at its cheapest printing (foils as foils), ${settings.cond==='nm'?'Near Mint':'any condition'} for the stores. Market prices are what cards sell for, not what a store would pay you for them.</p>`;
+    <p class="meta" style="margin:10px 0 0">Each card is valued as you recorded it: its printing (or the cheapest printing if you didn't pick one), foil, condition and language. Stores use their own price for that condition; TCGplayer and Cardmarket are adjusted by your condition discounts (Decks → Settings) and are mostly English prices. These are what cards sell for, not what a store would pay you.</p>`;
 }
 
 function renderBinderGrid(){
@@ -1384,7 +1612,8 @@ function renderBinderGrid(){
     return;
   }
   const MAX=1500;let shown=0,html='';
-  const tile=(e,badge)=>{const c=ci(e);return`<button class="vcard" type="button" data-card="${esc(e.name)}" aria-label="${esc(e.qty+' × '+e.name+(e.from?' in '+e.from:''))}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${e.foil?'<span class="f">FOIL</span>':''}</span>${unitValue(e)!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(unitValue(e))}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
+  const tile=(e,badge)=>{const c=ci(e),pi=printInfo[prKey(e)],img=pi?.img||c.img,tag=detailTag(e),uv=unitValue(e);
+    return`<button class="vcard" type="button" ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`} aria-label="${esc(e.qty+' × '+e.name+(tag?' '+tag:'')+(e.from?' in '+e.from:''))}">${img?`<img loading="lazy" src="${url(img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${tag?`<span class="dt">${esc(tag)}</span>`:''}${e.foil?'<span class="f">FOIL</span>':''}</span>${uv!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(uv)}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
   for(const e of list){
     if(shown>=MAX)break;
     if(every){for(let k=0;k<e.qty&&shown<MAX;k++,shown++)html+=tile(e,false)}

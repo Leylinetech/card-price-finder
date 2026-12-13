@@ -201,6 +201,9 @@ function sameKey(a, b) {
 
 const DECK_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'commander', 'premodern', 'other'];
 
+const CONDS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
+const LANGS = ['en', 'ja', 'de', 'fr', 'it', 'es', 'pt', 'ko', 'ru', 'zhs', 'zht', 'ph'];
+
 function cleanDeck(d) {
   const boards = ['main', 'side', 'maybe'];
   return {
@@ -209,12 +212,19 @@ function cleanDeck(d) {
     game: 'mtg',
     status: d.status === 'owned' ? 'owned' : 'planning',
     format: DECK_FORMATS.includes(d.format) ? d.format : '',
-    cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 10000).filter(c => c && c.name).map(c => ({
-      name: String(c.name).slice(0, 150),
-      qty: Math.max(1, Math.min(999, parseInt(c.qty) || 1)),
-      foil: !!c.foil,
-      board: boards.includes(c.board) ? c.board : 'main',
-    })),
+    cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 10000).filter(c => c && c.name).map(c => {
+      const card = {
+        name: String(c.name).slice(0, 150),
+        qty: Math.max(1, Math.min(999, parseInt(c.qty) || 1)),
+        foil: !!c.foil,
+        board: boards.includes(c.board) ? c.board : 'main',
+      };
+      // optional details: printing (set + collector number), condition, language
+      if (/^[a-z0-9]{2,8}$/i.test(c.set || '') && /^[\w\-★]{1,12}$/.test(c.cn || '')) { card.set = String(c.set).toLowerCase(); card.cn = String(c.cn); }
+      if (CONDS.includes(c.cond) && c.cond !== 'NM') card.cond = c.cond;
+      if (LANGS.includes(c.lang) && c.lang !== 'en') card.lang = c.lang;
+      return card;
+    }),
     created: Number(d.created) || Date.now(),
   };
 }
