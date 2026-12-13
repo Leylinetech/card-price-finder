@@ -392,6 +392,8 @@ main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-chil
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(7){animation-delay:.24s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(8){animation-delay:.28s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(n+9){animation-delay:.32s}
+.mlist{animation:rise .35s var(--ease) backwards;margin-top:4px}
+.mlist .cgroup{margin:14px 0 4px}.mlist .cgroup h3{font-size:16px;margin-bottom:4px}
 .picked{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 10px 6px 6px;margin-bottom:12px;animation:pop .25s var(--ease)}
 .picked img{width:46px;border-radius:3px;display:block}
 .picked button{border:0;background:var(--chip);border-radius:9px;min-height:36px;padding:0 12px;font-weight:600;cursor:pointer}
@@ -1662,10 +1664,33 @@ async function viewMeta(fmt){
           <div style="font-weight:600">${esc(l.player||'Unknown player')} · ${l.wins}-${l.losses}${l.draws?'-'+l.draws:''}</div>
           <div class="meta">${esc(l.event)}${l.date?' · '+new Date(l.date*1000).toLocaleDateString('en-CA',{month:'short',day:'numeric'}):''}</div>
           <div class="meta" style="color:var(--ink);margin-top:2px">You own ${o.have} of the ${o.total} cards</div>
-          <div class="row" style="margin-top:8px"><button class="btn gold" type="button" data-quote="${i}:${j}">Quote this deck</button></div>
+          <div class="row" style="margin-top:8px"><button class="btn alt" type="button" data-mview="${i}:${j}" aria-expanded="false">View card list</button><button class="btn gold" type="button" data-quote="${i}:${j}">Quote this deck</button></div>
+          <div class="mlist" id="ml-${i}-${j}" hidden></div>
         </div>`}).join('')}
       </details>`).join('')}</div>`;
+  // card list for a meta deck: grouped like a deck, with what you already own marked
+  const renderList=(el,l)=>{
+    const used=new Map();
+    const row=c=>{const k=nameKey(c.name),ci=cardInfo[k]||{},o=own.get(k);let have=0;
+      if(o){const left=o.qty-(used.get(k)||0);have=Math.max(0,Math.min(left,c.qty));used.set(k,(used.get(k)||0)+have)}
+      return`<button class="lrow" type="button" data-card="${esc(c.name)}"><span class="qq">${c.qty}</span>${ci.sm?`<img loading="lazy" src="${url(ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}</span><br><span class="ty">${esc(ci.type||'')}</span></span><span class="pr">${have?`<span class="status owned">Own ${have}${have<c.qty?' of '+c.qty:''}</span>`:''}</span></button>`};
+    const HEAD={Creature:'Creatures',Planeswalker:'Planeswalkers',Battle:'Battles',Instant:'Instants',Sorcery:'Sorceries',Artifact:'Artifacts',Enchantment:'Enchantments',Land:'Lands',Other:'Other'};
+    const main=l.cards.filter(c=>c.board!=='side'),side=l.cards.filter(c=>c.board==='side');
+    const groups=[];
+    for(const t of[...TYPES,'Other']){const cs=main.filter(c=>{const ci=cardInfo[nameKey(c.name)];return(ci&&!ci.missing?typeOf(ci.type):'Other')===t});if(cs.length)groups.push([HEAD[t],cs])}
+    if(side.length)groups.push(['Sideboard',side]);
+    const n=cs=>cs.reduce((t,c)=>t+c.qty,0);
+    el.innerHTML=groups.map(([h,cs])=>`<section class="cgroup"><h3>${esc(h)} <small>${n(cs)}</small></h3><div class="lrows">${cs.slice().sort((a,b)=>((cardInfo[nameKey(a.name)]?.cmc??99)-(cardInfo[nameKey(b.name)]?.cmc??99))||a.name.localeCompare(b.name)).map(row).join('')}</div></section>`).join('');
+  };
   body.addEventListener('click',e=>{
+    const v=e.target.closest('[data-mview]');
+    if(v){
+      const[i,j]=v.dataset.mview.split(':').map(Number),l=d.archetypes[i].lists[j],el=$(`#ml-${i}-${j}`);
+      const open=el.hidden;el.hidden=!open;v.setAttribute('aria-expanded',String(open));v.textContent=open?'Hide card list':'View card list';
+      if(open){renderList(el,l);loadCardInfo(l.cards.map(c=>c.name)).then(ch=>{if(ch&&el.isConnected&&!el.hidden)renderList(el,l)})}
+      return;
+    }
+    const cardBtn=e.target.closest('.mlist [data-card]');if(cardBtn){openDeckCard(cardBtn.dataset.card);return}
     const b=e.target.closest('[data-quote]');if(!b)return;
     const[i,j]=b.dataset.quote.split(':').map(Number);
     const a=d.archetypes[i],l=a.lists[j];
