@@ -390,6 +390,7 @@ const settings={
   get skipOwned(){return store.get('cpf.skipOwned',true)},
   get ship(){return{'401':0,f2f:0,tcg:0,cm:0,...store.get('cpf.ship',{})}},
   get mix(){return store.get('cpf.mix',['401','f2f'])},
+  get incSide(){return store.get('cpf.incSide',true)},
 };
 let decks=store.get('cpf.decks',[]);
 let tombs=store.get('cpf.tombs',[]);// deleted decks waiting to sync: [{id,updated,deleted:true}]
@@ -450,18 +451,28 @@ function binderAdd(name,delta,foil,save=true){
 const binderQty=(name,foil)=>binderCards().filter(c=>norm(c.name)===norm(name)&&!!c.foil===!!foil).reduce((s,c)=>s+c.qty,0);
 
 /* deck list parsing: "4 Name", "4x Name", "Name", headers like Sideboard, set codes like (2X2) 117 */
-function parseList(text,game){
-  const out=new Map();let board='main';
+/* Section headings people put in lists: "Main deck", "Sideboard:", "// Sideboard", "SIDEBOARD (15)", "~~Sideboard~~", "Creatures (16)"… */
+function sectionOf(line){
+  const h=line.replace(/^[\/#*=~\-\s]+/,'').replace(/[*=~\-\s]+$/,'').replace(/\s*[:\-]?\s*(\(\d+\)|\d+)?\s*:?$/,'').trim().toLowerCase();
+  if(/^(sideboard|side board|side|sb)$/.test(h))return'side';
+  if(/^(maybeboard|maybe board|maybe|considering)$/.test(h))return'maybe';
+  if(/^(deck|main ?deck|main ?board|main|commanders?|companion)$/.test(h))return'main';
+  if(/^(creatures?|planeswalkers?|instants?|sorcer(y|ies)|artifacts?|enchantments?|lands?|battles?|spells?|other spells|total( cards)?|tokens?)$/.test(h))return'skip';
+  return null;
+}
+function parseList(text,game,defaultBoard='main'){
+  const rows=[];let board=defaultBoard,block=0,inBlock=false,sawHeader=false;
   for(const raw of String(text).split(/\r?\n/)){
     let l=raw.trim();
-    if(!l||/^(\/\/|#)/.test(l))continue;
-    const h=l.replace(/[:\s]*(\(\d+\))?\s*\d*$/,'').toLowerCase();
-    if(/^(sideboard|side board|sb)$/.test(h)){board='side';continue}
-    if(/^(maybeboard|maybe)$/.test(h)){board='maybe';continue}
-    if(/^(deck|main ?deck|mainboard|main|commander|companion|about|name .*)$/.test(h)){board='main';continue}
-    if(/^(pok[eé]mon|trainers?|energy|energies|total cards)$/.test(h))continue;
+    if(!l){if(inBlock){block++;inBlock=false}continue}
+    // a heading is a line that doesn't start with a number, or one like "Sideboard (15)"
+    if(!/^\d+\s*[xX]?\s+\S/.test(l)||/^\D/.test(l)){
+      const sec=sectionOf(l);
+      if(sec){if(sec!=='skip'){board=sec;sawHeader=true}continue}
+      if(/^(\/\/|#)/.test(l))continue;
+    }
     let b=board;
-    if(/^sb:\s*/i.test(l)){b='side';l=l.replace(/^sb:\s*/i,'')}
+    if(/^sb:\s*/i.test(l)){b='side';l=l.replace(/^sb:\s*/i,'');sawHeader=true}
     let qty=1,name=l;
     const m=l.match(/^(\d+)\s*[xX]?\s+(.+)$/);
     if(m){qty=+m[1];name=m[2]}
@@ -471,12 +482,25 @@ function parseList(text,game){
       .replace(/\s+\[[A-Za-z0-9]{2,6}\](\s+[A-Za-z0-9\-★]+)?\s*$/,'');
     name=name.replace(/\s+/g,' ').trim();
     if(!name||!qty)continue;
-    const k=b+'|'+norm(name)+'|'+(foil?1:0);
+    rows.push({name,qty,foil,board:b,block});inBlock=true;
+  }
+  // MTGO-style lists have no headings: 60 cards, a blank line, then up to 15 sideboard cards
+  if(!sawHeader&&defaultBoard==='main'){
+    const blocks=[...new Set(rows.map(r=>r.block))];
+    if(blocks.length===2){
+      const sum=bl=>rows.filter(r=>r.block===bl).reduce((t,r)=>t+r.qty,0);
+      if(sum(blocks[0])>=40&&sum(blocks[1])<=15)for(const r of rows)if(r.block===blocks[1])r.board='side';
+    }
+  }
+  const out=new Map();
+  for(const r of rows){
+    const k=r.board+'|'+norm(r.name)+'|'+(r.foil?1:0);
     const ex=out.get(k);
-    if(ex)ex.qty+=qty;else out.set(k,{name,qty,foil,board:b});
+    if(ex)ex.qty+=r.qty;else out.set(k,{name:r.name,qty:r.qty,foil:r.foil,board:r.board});
   }
   return[...out.values()];
 }
+const boardText=(cards,b)=>cards.filter(c=>c.board===b).map(c=>`${c.qty} ${c.name}${c.foil?' *F*':''}`).join('\n');
 const listText=d=>{
   const g=b=>d.cards.filter(c=>c.board===b).map(c=>`${c.qty} ${c.name}${c.foil?' *F*':''}`).join('\n');
   return[g('main'),d.cards.some(c=>c.board==='side')?'\nSideboard\n'+g('side'):'',d.cards.some(c=>c.board==='maybe')?'\nMaybeboard\n'+g('maybe'):''].join('\n').trim();
@@ -562,7 +586,7 @@ function buildPlan(deck,prices){
   const skip=deck.status!=='owned'&&settings.skipOwned;
   const groups=new Map();
   for(const c of deck.cards){
-    if(c.board==='maybe')continue;
+    if(c.board==='maybe'||(c.board==='side'&&!settings.incSide))continue;
     const k=norm(c.name)+'|'+(c.foil?1:0);
     const g=groups.get(k)||{name:c.name,foil:c.foil,qty:0};g.qty+=c.qty;groups.set(k,g);
   }
@@ -762,21 +786,41 @@ function viewEditor(id){
       <div class="row" style="margin-bottom:12px">
         <div class="seg" role="group" aria-label="Status"><button type="button" data-s="planning" aria-pressed="${(d?.status||'planning')==='planning'}">Planning to buy</button><button type="button" data-s="owned" aria-pressed="${d?.status==='owned'}">I own this deck</button></div>
       </div>
-      <label class="field">Deck list<textarea id="edList" spellcheck="false" placeholder="4 Ancient Den&#10;2x Arcbound Ravager&#10;Welding Jar&#10;&#10;Sideboard&#10;2 Torpor Orb">${esc(d?listText(d):'')}</textarea></label>
-      <p class="meta" id="edPreview">One card per line: “4 Name”, “4x Name” or just “Name” for one copy. A line saying Sideboard starts the sideboard. Set codes and *F* for foil are understood.</p>
+      <label class="field"><span>Main deck <span class="small" id="edMainN"></span></span><textarea id="edList" spellcheck="false" placeholder="4 Ancient Den&#10;2x Arcbound Ravager&#10;Welding Jar">${esc(d?boardText(d.cards,'main')+(d.cards.some(c=>c.board==='maybe')?'\n\nMaybeboard\n'+boardText(d.cards,'maybe'):''):'')}</textarea></label>
+      <label class="field"><span>Sideboard <span class="small" id="edSideN"></span></span><textarea id="edSide" spellcheck="false" style="min-height:140px" placeholder="2 Torpor Orb&#10;3x Hurkyl's Recall">${esc(d?boardText(d.cards,'side'):'')}</textarea></label>
+      <p class="meta" id="edPreview">One card per line: “4 Name”, “4x Name” or just “Name” for one copy. You can also paste a whole list into Main deck: a “Main deck” / “Sideboard” heading (or a blank line before the last 15 cards, like Magic Online exports) moves the sideboard to its own box. Set codes and *F* for foil are understood.</p>
       <div class="row"><button class="btn" type="submit">Save deck</button></div>
     </form>`;
   let g=game,s=d?.status||'planning';
-  const prev=()=>{const cs=parseList($('#edList').value,g);const m=cs.filter(c=>c.board==='main').reduce((a,c)=>a+c.qty,0),sb=cs.filter(c=>c.board==='side').reduce((a,c)=>a+c.qty,0);
-    $('#edPreview').textContent=cs.length?`Read ${m} main-deck cards${sb?` and ${sb} sideboard cards`:''} (${cs.length} different lines).`:'One card per line: “4 Name”, “4x Name” or just “Name” for one copy. A line saying Sideboard starts the sideboard.'};
-  $('#edList').addEventListener('input',prev);if(d)prev();
+  const readAll=()=>[...parseList($('#edList').value,g,'main'),...parseList($('#edSide').value,g,'side')];
+  const prev=()=>{
+    const cs=readAll(),n=b=>cs.filter(c=>c.board===b).reduce((a,c)=>a+c.qty,0);
+    $('#edMainN').textContent=n('main')?`· ${n('main')} cards`:'';
+    $('#edSideN').textContent=n('side')?`· ${n('side')} cards`:'';
+  };
+  // a pasted full list with a sideboard section is split into the two boxes
+  const split=()=>{
+    const cs=parseList($('#edList').value,g,'main');
+    const side=cs.filter(c=>c.board==='side');
+    if(!side.length)return;
+    const maybe=boardText(cs,'maybe');
+    $('#edList').value=boardText(cs,'main')+(maybe?'\n\nMaybeboard\n'+maybe:'');
+    const cur=$('#edSide').value.trim();
+    $('#edSide').value=(cur?cur+'\n':'')+boardText(side,'side');
+    toast(`Moved ${side.reduce((a,c)=>a+c.qty,0)} sideboard cards to the Sideboard box`);
+    prev();
+  };
+  $('#edList').addEventListener('paste',()=>setTimeout(split,0));
+  $('#edList').addEventListener('blur',split);
+  $('#edList').addEventListener('input',prev);$('#edSide').addEventListener('input',prev);prev();
   V.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{s=b.dataset.s;V.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
   $('#edForm').addEventListener('submit',e=>{
     e.preventDefault();
-    const cards=parseList($('#edList').value,g);
+    const cards=[];
+    for(const c of readAll()){const ex=cards.find(x=>x.board===c.board&&!!x.foil===!!c.foil&&norm(x.name)===norm(c.name));if(ex)ex.qty+=c.qty;else cards.push(c)}
     const name=$('#edName').value.trim();
     if(!name){$('#edName').focus();return}
-    if(!cards.length){$('#edPreview').textContent='Paste at least one card.';return}
+    if(!cards.length){$('#edPreview').textContent='Add at least one card.';return}
     const format=$('#edFmt').value;
     store.set('cpf.lastFmt',format);
     if(d){Object.assign(d,{name,game:g,status:s,format,cards,updated:Date.now()})}
@@ -812,6 +856,7 @@ function viewDeck(id,autoPrice){
     <div class="panel">
       <div class="opts">
         <div class="seg" role="group" aria-label="Condition"><button type="button" data-cond="nm" aria-pressed="${cond==='nm'}">Near Mint</button><button type="button" data-cond="any" aria-pressed="${cond==='any'}">Any condition</button></div>
+        ${countCards(d,'side')?`<label><input type="checkbox" id="incSide" ${settings.incSide?'checked':''}> Include sideboard (${countCards(d,'side')})</label>`:''}
         ${owned?'':`<label><input type="checkbox" id="skipOwn" ${settings.skipOwned?'checked':''}> Skip cards I already own</label>`}
         <span class="meta">Mix from:</span>${STORES.map(s=>`<label><input type="checkbox" data-mix="${s.id}" ${mix.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
       </div>
@@ -825,6 +870,10 @@ function viewDeck(id,autoPrice){
 
   V.querySelectorAll('[data-cond]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.cond',b.dataset.cond);delete deckPrices[d.id];viewDeck(d.id,true)}));
   $('#skipOwn')?.addEventListener('change',e=>{store.set('cpf.skipOwned',e.target.checked);showResult(d)});
+  // sideboard cards not priced yet get fetched when it's switched back on
+  $('#incSide')?.addEventListener('change',e=>{store.set('cpf.incSide',e.target.checked);if(!deckPrices[d.id])return;
+    const miss=d.cards.some(c=>c.board==='side'&&!deckPrices[d.id][norm(c.name)+'|'+(c.foil?1:0)]);
+    if(e.target.checked&&miss)priceDeck(d,false);else showResult(d)});
   V.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('change',()=>{store.set('cpf.mix',[...V.querySelectorAll('[data-mix]:checked')].map(x=>x.dataset.mix));showResult(d)}));
   $('#priceBtn').addEventListener('click',()=>priceDeck(d,!!deckPrices[d.id]));
   V.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
@@ -910,7 +959,7 @@ async function priceDeck(d,force){
   const my=++pricingRun;
   const game='mtg',cond=settings.cond;
   const uniq=new Map();
-  for(const c of d.cards){if(c.board==='maybe')continue;const k=norm(c.name)+'|'+(c.foil?1:0);if(!uniq.has(k))uniq.set(k,c)}
+  for(const c of d.cards){if(c.board==='maybe'||(c.board==='side'&&!settings.incSide))continue;const k=norm(c.name)+'|'+(c.foil?1:0);if(!uniq.has(k))uniq.set(k,c)}
   const items=[...uniq.entries()];
   const res={};let done=0;
   $('#progWrap').hidden=false;$('#priceBtn').disabled=true;
