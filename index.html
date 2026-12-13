@@ -42,14 +42,14 @@ header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
 header h1{font-size:clamp(28px,5.5vw,44px);font-weight:800}
 nav.tabs{display:inline-flex;background:var(--red2);border-radius:999px;padding:4px;gap:4px}
-nav.tabs a{color:#fff;text-decoration:none;padding:0 18px;min-height:40px;display:inline-flex;align-items:center;border-radius:999px;font-weight:600}
+nav.tabs a{color:#fff;text-decoration:none;padding:0 16px;min-height:40px;display:inline-flex;align-items:center;border-radius:999px;font-weight:600}
 nav.tabs a[aria-current=page]{background:#fff;color:var(--red)}
 header p{margin:6px 0 16px;opacity:.9;font-size:15px}
 form.search{display:flex;gap:8px}
 form.search input{flex:1;min-height:52px;border:0;border-radius:12px;padding:0 16px;font-size:17px;background:#fff;color:#18181b}
 form.search button{min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--gold);color:#18181b;font-weight:700;cursor:pointer}
 .fx{margin-top:12px;font-size:13px;opacity:.9}
-body[data-view=decks] #searchbox{display:none}
+body[data-view=decks] #searchbox,body[data-view=binder] #searchbox{display:none}
 </style>
 <header>
   <div class="wrap">
@@ -58,6 +58,7 @@ body[data-view=decks] #searchbox{display:none}
       <nav class="tabs" aria-label="Sections">
         <a href="#search" id="tabSearch">Search</a>
         <a href="#decks" id="tabDecks">Decks</a>
+        <a href="#binder" id="tabBinder">Binder</a>
       </nav>
     </div>
     <div id="searchbox">
@@ -196,6 +197,29 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 @media(prefers-color-scheme:dark){.danger{color:#ff8a9b;border-color:#ff8a9b}}
 </style>
 <main class="wrap" id="viewDecks" hidden></main>
+
+<style>
+#viewBinder{padding-top:18px;padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+.addrow{display:grid;grid-template-columns:76px auto minmax(0,1fr);gap:8px;align-items:center}
+.addrow input{min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+.addrow #binName{grid-column:1/-1}
+.addrow .chk{display:flex;gap:6px;align-items:center;font-size:15px;padding:0 4px}
+@media(min-width:640px){.addrow{grid-template-columns:minmax(0,1fr) 80px auto auto}.addrow #binName{grid-column:auto}}
+.bctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:16px 0 10px}
+.bctl input[type=search],.bctl select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px}
+.bctl input[type=search]{flex:1;min-width:180px}
+.bctl label{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:36px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+@media(max-width:480px){.bgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}}
+.bgrid .vcard .bd{top:4%}
+.vcard .dk{position:absolute;left:4%;right:4%;bottom:4%;background:rgb(0 0 0/.72);color:#fff;font-size:10.5px;font-weight:700;border-radius:5px;padding:2px 5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.binrow{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;background:var(--chip);border-radius:12px;font-weight:600;flex-wrap:wrap}
+.binrow button{width:44px;height:44px;border:0;border-radius:10px;background:var(--panel);font-size:22px;font-weight:700;cursor:pointer}
+.binrow b{font-family:Rubik,Inter,sans-serif;font-size:22px;min-width:1.5em;text-align:center}
+.bsum{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+.bsum b{font-family:Rubik,Inter,sans-serif;font-size:24px;display:block;line-height:1.1}
+</style>
+<main class="wrap" id="viewBinder" hidden></main>
 
 <style>
 dialog{border:0;border-radius:18px;padding:0;max-width:min(860px,94vw);width:100%;background:var(--panel);color:var(--ink)}
@@ -381,7 +405,7 @@ async function syncNow(manual){
       syncStatus('Synced '+new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}));
       if(JSON.stringify(decks)===before)return;
       const h=location.hash;
-      if(h==='#decks'||h.startsWith('#deck-'))route(true);
+      if(h==='#decks'||h==='#binder'||h.startsWith('#deck-'))route(true);
       else if(!document.body.dataset.view||document.body.dataset.view==='search'){if(state.cards.length)render()}
     }catch{syncStatus('Offline. Your decks are saved on this device and will sync later.')}
     finally{syncing=null}
@@ -390,6 +414,22 @@ async function syncNow(manual){
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const deckById=id=>decks.find(d=>d.id===id);
+/* The binder is stored as a special "owned" deck, so it syncs and counts as owned like any owned deck. */
+const BINDER_ID='binder';
+const realDecks=()=>decks.filter(d=>d.id!==BINDER_ID);
+const binderCards=()=>deckById(BINDER_ID)?.cards||[];
+function binderAdd(name,delta,foil,save=true){
+  let b=deckById(BINDER_ID);
+  if(!b){if(delta<=0)return 0;b={id:BINDER_ID,name:'Binder',game:'mtg',status:'owned',cards:[],created:Date.now(),updated:Date.now()};decks.push(b)}
+  const i=b.cards.findIndex(c=>norm(c.name)===norm(name)&&!!c.foil===!!foil);
+  let q=0;
+  if(i>=0){b.cards[i].qty+=delta;q=b.cards[i].qty;if(q<=0){b.cards.splice(i,1);q=0}}
+  else if(delta>0){b.cards.push({name,qty:Math.min(999,delta),foil:!!foil,board:'main'});q=delta}
+  b.updated=Date.now();
+  if(save)saveDecks();
+  return q;
+}
+const binderQty=(name,foil)=>binderCards().filter(c=>norm(c.name)===norm(name)&&!!c.foil===!!foil).reduce((s,c)=>s+c.qty,0);
 
 /* deck list parsing: "4 Name", "4x Name", "Name", headers like Sideboard, set codes like (2X2) 117 */
 function parseList(text,game){
@@ -601,23 +641,33 @@ function openCard(c){
     return`<tr><td>${esc(p.label)}<div class="meta">${esc(p.src)}</div></td><td><b>${fmt(toCad(p.val,p.cur))}</b><div class="meta">${p.cur==='usd'?'US$':'€'}${(+p.val).toFixed(2)}</div></td>${hasRange?`<td class="meta" style="text-align:left">${cells}</td>`:''}</tr>`}).join('');
   const links=[...c.links,...caLinks(c)];
   const o=ownedIndex().get(nameKey(c.name));
-  const myDecks=decks;
+  const myDecks=realDecks();
   $('#dlgBody').innerHTML=`<div class="dl">
     <div>${c.imgL?`<img src="${url(c.imgL)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</div>
     <div>
       <h2>${esc(c.name)}</h2>
       <p class="meta">${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}${c.released?' · released '+esc(c.released):''}</p>
-      ${o?`<span class="own">${esc(ownText(o))}</span>`:''}
+      <span class="own" ${o?'':'hidden'}>${o?esc(ownText(o)):''}</span>
       ${c.prices.length?`<div class="scroll"><table><thead><tr><th>Version</th><th>CAD</th>${hasRange?'<th style="text-align:left">Range (CAD)</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="none">No marketplace price listed for this printing.</p>'}
       ${c.updated?`<p class="meta">Prices updated ${esc(c.updated)}</p>`:''}
       <p class="meta">Converted at 1 USD = ${state.fx.usd.toFixed(4)} CAD, 1 EUR = ${state.fx.eur.toFixed(4)} CAD.</p>
       <div class="links">${links.map(l=>`<a href="${url(l.url)}" target="_blank" rel="noopener"${l.ca?' class="ca"':''}>${esc(l.label)}</a>`).join('')}</div>
+      <div class="binrow">In your binder <button type="button" data-bin="-1" aria-label="Remove one from binder">−</button><b id="binQty">${binderQty(c.name,false)}</b><button type="button" data-bin="1" aria-label="Add one to binder">+</button></div>
       ${myDecks.length?`<div class="adddeck"><select id="addTo" aria-label="Deck">${myDecks.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select><button class="btn" type="button" id="addBtn">Add 1 to deck</button></div>`:''}
     </div></div>`;
   const dlg=$('#dlg');
   if(dlg.showModal)dlg.showModal();else dlg.setAttribute('open','');
 }
 $('#dlgBody').addEventListener('click',e=>{
+  const bb=e.target.closest('[data-bin]');
+  if(bb&&dlgCard){
+    const q=binderAdd(dlgCard.name,+bb.dataset.bin,false);
+    $('#binQty').textContent=q;
+    const o=ownedIndex().get(nameKey(dlgCard.name)),ob=$('#dlgBody .own');
+    if(ob){ob.hidden=!o;ob.textContent=o?ownText(o):''}
+    if(location.hash==='#binder')renderBinderGrid();
+    return;
+  }
   if(e.target.id!=='addBtn'||!dlgCard)return;
   const d=deckById($('#addTo').value);if(!d)return;
   const ex=d.cards.find(c=>c.board==='main'&&norm(c.name)===norm(dlgCard.name)&&!c.foil);
@@ -644,7 +694,7 @@ function viewDeckList(){
   V.innerHTML=`
     <div class="dhead"><h2>Your decks</h2><a class="btn" href="#new">New deck</a></div>
     ${relayOk?'':`<div class="panel" style="background:var(--warn);border-color:transparent"><b>401 Games and Face to Face prices are off.</b> They need the small price relay set up once. See Settings below. TCGplayer and Cardmarket prices work now.</div>`}
-    ${decks.length?`<div class="decklist">${decks.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
+    ${realDecks().length?`<div class="decklist">${realDecks().sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
       const t=deckTotals[d.id];
       return`<a class="dcard" href="#deck-${esc(d.id)}">
         <h3>${esc(d.name)}</h3>
@@ -680,6 +730,7 @@ function settingsPanel(){
 }
 
 function viewEditor(id){
+  if(id===BINDER_ID){location.hash='#binder';return}
   const d=id?deckById(id):null;
   if(id&&!d){location.hash='#decks';return}
   const game='mtg';
@@ -717,6 +768,7 @@ let pricingRun=0;
 let deckTab='cards';
 const cardLayout=()=>store.get('cpf.layout','visual');
 function viewDeck(id,autoPrice){
+  if(id===BINDER_ID){location.hash='#binder';return}
   const d=deckById(id);
   if(!d){location.hash='#decks';return}
   if(autoPrice)deckTab='prices';
@@ -947,15 +999,124 @@ V.addEventListener('change',async e=>{
   }
 });
 
+/* =================== binder =================== */
+const B=$('#viewBinder');
+let binFilter='';
+function viewBinder(){
+  B.innerHTML=`
+    <div class="dhead"><div><h2>Binder</h2><div class="bsum" id="bsum"></div></div></div>
+    <form class="panel" id="binAdd" autocomplete="off">
+      <h3>Add cards</h3>
+      <div class="addrow">
+        <input id="binName" list="binNames" placeholder="Card name" aria-label="Card name" enterkeyhint="done">
+        <input id="binN" type="number" inputmode="numeric" min="1" max="999" value="1" aria-label="Copies">
+        <label class="chk"><input type="checkbox" id="binFoil"> Foil</label>
+        <button class="btn" type="submit">Add</button>
+      </div>
+      <datalist id="binNames"></datalist>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:36px">Paste a list instead</summary>
+        <label class="field" style="margin-top:8px">One card per line, like a deck list: “4 Name”, “4x Name” or “Name”<textarea id="binList" spellcheck="false" placeholder="4 Lightning Bolt&#10;2x Thoughtseize&#10;Sol Ring *F*"></textarea></label>
+        <button class="btn alt" type="button" id="binListAdd">Add all to binder</button>
+      </details>
+      <p class="meta" style="margin:10px 0 0">Cards in decks you mark as owned already count as yours, so only add cards that aren't in those decks. Tap any card to change how many you have.</p>
+    </form>
+    <div class="bctl">
+      <input type="search" id="binQ" placeholder="Filter your binder" value="${esc(binFilter)}" aria-label="Filter binder">
+      <select id="binSort" aria-label="Sort">
+        ${[['recent','Recently added'],['name','Name'],['type','Card type'],['mv','Mana value']].map(([v,l])=>`<option value="${v}" ${store.get('cpf.binSort','recent')===v?'selected':''}>${l}</option>`).join('')}
+      </select>
+      <label><input type="checkbox" id="binEvery" ${store.get('cpf.binEvery',false)?'checked':''}> Show every copy</label>
+      <label><input type="checkbox" id="binDecks" ${store.get('cpf.binDecks',false)?'checked':''}> Include cards in owned decks</label>
+    </div>
+    <div id="binGrid"></div>`;
+  renderBinderGrid();
+  loadCardInfo(binderEntries(true).map(e=>e.name)).then(ch=>{if(ch&&location.hash==='#binder')renderBinderGrid()});
+
+  let acT;
+  $('#binName').addEventListener('input',e=>{
+    clearTimeout(acT);const q=e.target.value.trim();if(q.length<2)return;
+    acT=setTimeout(async()=>{try{const r=await scryFetch('https://api.scryfall.com/cards/autocomplete?'+new URLSearchParams({q}));const d=await r.json();
+      $('#binNames').innerHTML=(d.data||[]).slice(0,12).map(n=>`<option value="${esc(n)}"></option>`).join('')}catch{}},250);
+  });
+  $('#binAdd').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const name=$('#binName').value.trim();if(!name){$('#binName').focus();return}
+    const n=Math.max(1,Math.min(999,parseInt($('#binN').value)||1)),foil=$('#binFoil').checked;
+    // use Scryfall's spelling of the name when it finds the card
+    let exact=name;
+    try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:name}));if(r.ok){const c=await r.json();exact=c.name;cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c);store.set('cpf.ci',cardInfo)}else{toast('Card not found on Scryfall. Check the spelling.');return}}catch{}
+    const q=binderAdd(exact,n,foil);
+    toast(`${exact}: you now have ${q}${foil?' foil':''} in your binder`);
+    $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;
+    renderBinderGrid();
+  });
+  $('#binListAdd').addEventListener('click',()=>{
+    const cards=parseList($('#binList').value,'mtg');
+    if(!cards.length){toast('Paste at least one card');return}
+    for(const c of cards)binderAdd(c.name,c.qty,c.foil,false);
+    saveDecks();
+    const n=cards.reduce((s,c)=>s+c.qty,0);
+    toast(`Added ${n} card${n===1?'':'s'} to your binder`);
+    $('#binList').value='';
+    renderBinderGrid();
+    loadCardInfo(cards.map(c=>c.name)).then(ch=>{
+      if(location.hash!=='#binder')return;
+      if(ch)renderBinderGrid();
+      const bad=cards.filter(c=>cardInfo[nameKey(c.name)]?.missing).map(c=>c.name);
+      if(bad.length)toast(`Not found on Scryfall, check the spelling: ${bad.slice(0,3).join(', ')}${bad.length>3?'…':''}`);
+    });
+  });
+  $('#binQ').addEventListener('input',e=>{binFilter=e.target.value;renderBinderGrid()});
+  $('#binSort').addEventListener('change',e=>{store.set('cpf.binSort',e.target.value);renderBinderGrid()});
+  $('#binEvery').addEventListener('change',e=>{store.set('cpf.binEvery',e.target.checked);renderBinderGrid()});
+  $('#binDecks').addEventListener('change',e=>{store.set('cpf.binDecks',e.target.checked);renderBinderGrid();loadCardInfo(binderEntries(true).map(x=>x.name)).then(ch=>{if(ch)renderBinderGrid()})});
+  $('#binGrid').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
+}
+function binderEntries(withDecks){
+  const list=binderCards().map((c,i)=>({name:c.name,qty:c.qty,foil:!!c.foil,from:null,i}));
+  if(withDecks)for(const d of realDecks()){if(d.status!=='owned')continue;for(const c of d.cards)if(c.board!=='maybe')list.push({name:c.name,qty:c.qty,foil:!!c.foil,from:d.name,i:-1})}
+  return list;
+}
+function renderBinderGrid(){
+  const grid=$('#binGrid');if(!grid)return;
+  const withDecks=store.get('cpf.binDecks',false),every=store.get('cpf.binEvery',false),sort=store.get('cpf.binSort','recent');
+  let list=binderEntries(withDecks);
+  const loose=binderCards(),looseN=loose.reduce((s,c)=>s+c.qty,0);
+  const deckN=binderEntries(true).filter(e=>e.from).reduce((s,e)=>s+e.qty,0);
+  $('#bsum').innerHTML=`<div><b>${looseN}</b><span class="meta">cards in binder</span></div><div><b>${new Set(loose.map(c=>nameKey(c.name))).size}</b><span class="meta">different cards</span></div>${deckN?`<div><b>${deckN}</b><span class="meta">in owned decks</span></div>`:''}`;
+  const f=norm(binFilter);
+  if(f)list=list.filter(e=>norm(e.name).includes(f)||norm(cardInfo[nameKey(e.name)]?.type||'').includes(f));
+  const ci=e=>cardInfo[nameKey(e.name)]||{};
+  const byName=(a,b)=>a.name.localeCompare(b.name);
+  if(sort==='recent')list.sort((a,b)=>(b.i-a.i)||byName(a,b));
+  else if(sort==='name')list.sort(byName);
+  else if(sort==='type')list.sort((a,b)=>(TYPES.indexOf(typeOf(ci(a).type))-TYPES.indexOf(typeOf(ci(b).type)))||((ci(a).cmc??99)-(ci(b).cmc??99))||byName(a,b));
+  else list.sort((a,b)=>((ci(a).cmc??99)-(ci(b).cmc??99))||byName(a,b));
+  if(!list.length){
+    grid.innerHTML=binFilter?`<div class="empty">No cards in your binder match “${esc(binFilter)}”.</div>`
+      :`<div class="panel"><h3>Your binder is empty</h3><p>Add the cards you own that aren't in a deck: type a name above, paste a list, or tap any card in Search and press +. They'll count as owned everywhere in the app, so deck pricing can skip them and Search warns you before you buy duplicates.</p></div>`;
+    return;
+  }
+  const MAX=1500;let shown=0,html='';
+  const tile=(e,badge)=>{const c=ci(e);return`<button class="vcard" type="button" data-card="${esc(e.name)}" aria-label="${esc(e.qty+' × '+e.name+(e.from?' in '+e.from:''))}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${e.foil?'<span class="f">FOIL</span>':''}</span>${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
+  for(const e of list){
+    if(shown>=MAX)break;
+    if(every){for(let k=0;k<e.qty&&shown<MAX;k++,shown++)html+=tile(e,false)}
+    else{html+=tile(e,true);shown++}
+  }
+  grid.innerHTML=`<div class="bgrid">${html}</div>${shown>=MAX?`<p class="meta" style="margin-top:12px">Showing the first ${MAX} images. Use the filter to find specific cards.</p>`:''}`;
+}
+
 /* =================== routing =================== */
 function route(keep){
   const h=location.hash.slice(1);
   const decksView=h==='decks'||h==='new'||h.startsWith('deck-')||h.startsWith('edit-');
-  document.body.dataset.view=decksView?'decks':'search';
-  $('#viewSearch').hidden=decksView;V.hidden=!decksView;
-  $('#tabSearch').toggleAttribute('aria-current',!decksView);$('#tabDecks').toggleAttribute('aria-current',decksView);
-  if(!decksView){$('#tabSearch').setAttribute('aria-current','page');if(state.cards.length)render();return}
-  $('#tabDecks').setAttribute('aria-current','page');
+  const view=h==='binder'?'binder':decksView?'decks':'search';
+  document.body.dataset.view=view;
+  $('#viewSearch').hidden=view!=='search';V.hidden=view!=='decks';B.hidden=view!=='binder';
+  for(const[id,v]of[['tabSearch','search'],['tabDecks','decks'],['tabBinder','binder']]){const t=$('#'+id);if(v===view)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
+  if(view==='binder'){viewBinder();if(!keep)window.scrollTo(0,0);return}
+  if(view==='search'){if(state.cards.length)render();return}
   if(h==='decks')viewDeckList();
   else if(h==='new')viewEditor(null);
   else if(h.startsWith('edit-'))viewEditor(h.slice(5));

@@ -99,7 +99,7 @@ function cleanDeck(d) {
     name: String(d.name || 'Untitled').slice(0, 80),
     game: 'mtg',
     status: d.status === 'owned' ? 'owned' : 'planning',
-    cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 500).filter(c => c && c.name).map(c => ({
+    cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 10000).filter(c => c && c.name).map(c => ({
       name: String(c.name).slice(0, 150),
       qty: Math.max(1, Math.min(999, parseInt(c.qty) || 1)),
       foil: !!c.foil,
