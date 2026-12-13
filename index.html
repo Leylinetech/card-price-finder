@@ -1083,7 +1083,7 @@ let dlgCard=null;
 /* Swipe the big card (or use arrow keys): left/right = next/previous card, up/down = next/previous printing.
    Whoever opens the dialog sets dlgNav = {left,right,up,down}. */
 let dlgNav=null;
-const SWHINT='<div class="swhint meta">Swipe the card: ← → next card · ↑ ↓ printing</div>';
+const SWHINT='<div class="swhint meta">Swipe the card: ← → next card · ↑ ↓ preview printings</div>';
 {let sx=0,sy=0,im=null;
  const body=document.getElementById('dlgBody');
  body.addEventListener('pointerdown',e=>{const t=e.target.closest('.dl img.sw');if(!t||!dlgNav)return;im=t;sx=e.clientX;sy=e.clientY;im.classList.add('drag');try{im.setPointerCapture(e.pointerId)}catch{}});
@@ -1974,20 +1974,28 @@ function viewBinder(){
     if(q&&en){const b=deckById(BINDER_ID),c=b?.cards[+en.dataset.entry];if(!c)return;
       c.qty=Math.max(0,Math.min(999,c.qty+(+q.dataset.qe)));if(!c.qty){b.cards.splice(+en.dataset.entry,1);toast(`Removed ${c.name}`)}
       b.updated=Date.now();saveDecks();renderBinderGrid();renderBinderValue();return}
-    if(en){openEntry(+en.dataset.entry);return}const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
+    if(en){openEntry(+en.dataset.entry);return}const b=e.target.closest('[data-card]');if(!b)return;
+    const od=b.dataset.bd&&deckById(b.dataset.bd);if(od&&od.cards[+b.dataset.bi])openCardEditor(od,+b.dataset.bi);else openDeckCard(b.dataset.card)});
 }
 
 /* Edit one card in the binder or a deck: printing, foil, copies (binder: condition, language; deck: main/sideboard).
    With several copies, the changes can go to all of them or to just one copy. */
 function openEntry(i){openCardEditor(deckById(BINDER_ID),i)}
+let markDirty=()=>{};
 let edNav=null;// {deck, order:[card objects in on-screen order], pos}
 function openCardEditor(deck,i,keepNav,anim){
   const c=deck?.cards[i];if(!c)return;
+  markDirty=()=>{};
   const isBinder=deck.id===BINDER_ID;
-  if(!keepNav||!edNav||edNav.deck!==deck){
-    const idxs=[...new Set([...document.querySelectorAll(isBinder?'#binGrid [data-entry]':'#drawPane:not([hidden]) [data-di],#cardPane:not([hidden]) [data-di]')].map(x=>+(isBinder?x.dataset.entry:x.dataset.di)))];
-    const order=idxs.map(k=>deck.cards[k]).filter(Boolean);
-    edNav={deck,order:order.includes(c)?order:[c],pos:Math.max(0,order.indexOf(c))};
+  if(!keepNav||!edNav){
+    const refs=[];
+    for(const el of document.querySelectorAll('#viewBinder:not([hidden]) #binGrid .vcard,#drawPane:not([hidden]) [data-di],#cardPane:not([hidden]) [data-di]')){
+      const dk=el.dataset.entry!=null?deckById(BINDER_ID):el.dataset.bd?deckById(el.dataset.bd):el.dataset.di!=null?deck:null;
+      const card=dk?.cards[+(el.dataset.entry??el.dataset.bi??el.dataset.di)];
+      if(card&&!refs.some(r=>r.card===card))refs.push({deck:dk,card});
+    }
+    const at=refs.findIndex(r=>r.card===c);
+    edNav={order:at>=0?refs:[{deck,card:c}],pos:Math.max(0,at)};
   }
   const pi=printInfo[prKey(c)],ci=cardInfo[nameKey(c.name)]||{};
   const where=isBinder?'In your binder':`In ${deck.name} · ${c.board==='side'?'sideboard':c.board==='maybe'?'maybeboard':'main deck'}`;
@@ -2049,14 +2057,14 @@ function openCardEditor(deck,i,keepNav,anim){
     done(`${move?'Moved':'Copied'} ${n} × ${c.name} to ${targetName(dest)}`);
   };
   if($('#enDest').options.length){$('#enMove').onclick=()=>moveCopy(true);$('#enCopy').onclick=()=>moveCopy(false)}else $('#enDest').closest('.binrow').hidden=true;
-  const picker=makePrintPicker($('#enPrint'),(k,p)=>{pp=k;propUI();const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()});
+  const picker=makePrintPicker($('#enPrint'),(k,p)=>{pp=k;propUI();setTimeout(()=>markDirty(),0);const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()});
   picker.load(c.name,prKey(c));
   ['enCond','enLang','enFoil'].forEach(id=>$('#'+id)?.addEventListener('change',showPrices));
   showPrices();
   const refresh=()=>{
     deck.updated=Date.now();saveDecks();
-    if(isBinder){renderBinderGrid();if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue()}
-    else{delete deckPrices[deck.id];if(location.hash==='#deck-'+deck.id)viewDeck(deck.id)}
+    if(!isBinder){delete deckPrices[deck.id];if(location.hash==='#deck-'+deck.id)viewDeck(deck.id)}
+    if(location.hash==='#binder'){renderBinderGrid();if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue()}
   };
   const done=msg=>{refresh();$('#dlg').close();toast(msg)};
   $('#enDel').onclick=()=>{
@@ -2084,33 +2092,33 @@ function openCardEditor(deck,i,keepNav,anim){
     return{msg,entry:deck.cards.find(x=>same(x,e))||null};
   };
   $('#enSave').onclick=()=>done(applySave().msg);
-  // swipes: changes are saved as you go, so nothing is lost when you move on
+  // swipes never save: a printing swipe is a preview until Save is tapped
   const dirty=()=>{const e=current();return!(sameEntry(e,c)&&e.board===c.board&&(scope==='one'||e.qty===c.qty))};
   const go=dir=>{
     const nav=edNav;if(!nav||nav.order.length<2)return;
-    if(dirty()){const r=applySave();if(r.entry)nav.order[nav.pos]=r.entry;refresh()}
+    const lost=dirty();
     for(let k=1;k<=nav.order.length;k++){
-      const pos=(nav.pos+dir*k+nav.order.length*k)%nav.order.length,idx=deck.cards.indexOf(nav.order[pos]);
-      if(idx>=0&&pos!==nav.pos){nav.pos=pos;openCardEditor(deck,idx,true,dir>0?'in-left':'in-right');return}
+      const pos=(nav.pos+dir*k+nav.order.length*k)%nav.order.length,t=nav.order[pos],idx=t.deck.cards.indexOf(t.card);
+      if(idx>=0&&pos!==nav.pos){nav.pos=pos;openCardEditor(t.deck,idx,true,dir>0?'in-left':'in-right');if(lost)toast(`Change to ${c.name} not saved`);return}
     }
   };
   const stepPrint=dir=>{
     const keys=['',...picker.list.map(p=>p.set+'/'+p.cn)];if(keys.length<2)return;
     const at=Math.max(0,keys.indexOf(pp));
     picker.set(keys[(at+dir+keys.length)%keys.length]);
-    const r=applySave();refresh();
-    if(!r.entry){$('#dlg').close();return}
-    if(edNav)edNav.order[edNav.pos]=r.entry;
+    const im=$('#enImg');if(im){im.classList.remove('in-up','in-down','in-left','in-right');void im.offsetWidth;im.classList.add(dir>0?'in-up':'in-down')}
     const p=picker.list.find(x=>x.set+'/'+x.cn===pp);
-    toast(p?`${p.setName} #${p.cn}`:'Any printing');
-    openCardEditor(deck,deck.cards.indexOf(r.entry),true,dir>0?'in-up':'in-down');
+    toast(`${p?`${p.setName} #${p.cn}`:'Any printing'}${dirty()?' · tap Save to keep':''}`);
   };
   dlgNav={left:()=>go(1),right:()=>go(-1),up:()=>stepPrint(1),down:()=>stepPrint(-1)};
+  markDirty=()=>{const b=$('#enSave');if(b){const d=dirty();b.classList.toggle('alt',!d);b.textContent=d?'Save changes':'No changes'}};
+  markDirty();
+  $('#dlgBody .dl').addEventListener('click',()=>setTimeout(markDirty,0));$('#dlgBody .dl').addEventListener('change',()=>setTimeout(markDirty,0));
 }
 
 function binderEntries(withDecks){
   const list=binderCards().map((c,i)=>({...c,foil:!!c.foil,from:null,i}));
-  if(withDecks)for(const d of realDecks()){if(d.status!=='owned')continue;for(const c of d.cards)if(c.board!=='maybe')list.push({name:c.name,qty:c.qty,foil:!!c.foil,set:c.set,cn:c.cn,from:d.name,i:-1})}
+  if(withDecks)for(const d of realDecks()){if(d.status!=='owned')continue;d.cards.forEach((c,di)=>{if(c.board!=='maybe')list.push({name:c.name,qty:c.qty,foil:!!c.foil,set:c.set,cn:c.cn,from:d.name,did:d.id,di,i:-1})})}
   return list;
 }
 /* ---- binder value: every card priced with the same sources as decks, cheapest printing, in CAD ---- */
@@ -2209,7 +2217,7 @@ function renderBinderGrid(){
   }
   const MAX=1500;let shown=0,html='';
   const tile=(e,badge)=>{const c=ci(e),pi=printInfo[prKey(e)],img=pi?.img||c.img,tag=detailTag(e),uv=unitValue(e);
-    return`<button class="vcard" type="button" ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`} aria-label="${esc(e.qty+' × '+e.name+(tag?' '+tag:'')+(e.from?' in '+e.from:''))}">${img?`<img loading="lazy" src="${url(img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${tag?`<span class="dt">${esc(tag)}</span>`:''}${e.foil?'<span class="f">FOIL</span>':''}${!e.from&&store.get('cpf.qe',false)?'<span class="qe"><span data-qe="-1" role="button" aria-label="Remove one">−</span><span data-qe="1" role="button" aria-label="Add one">+</span></span>':''}</span>${uv!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(uv)}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
+    return`<button class="vcard" type="button" ${e.from?`data-card="${esc(e.name)}" data-bd="${esc(e.did)}" data-bi="${e.di}"`:`data-entry="${e.i}"`} aria-label="${esc(e.qty+' × '+e.name+(tag?' '+tag:'')+(e.from?' in '+e.from:''))}">${img?`<img loading="lazy" src="${url(img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${tag?`<span class="dt">${esc(tag)}</span>`:''}${e.foil?'<span class="f">FOIL</span>':''}${!e.from&&store.get('cpf.qe',false)?'<span class="qe"><span data-qe="-1" role="button" aria-label="Remove one">−</span><span data-qe="1" role="button" aria-label="Add one">+</span></span>':''}</span>${uv!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(uv)}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
   for(const e of list){
     if(shown>=MAX)break;
     if(every){for(let k=0;k<e.qty&&shown<MAX;k++,shown++)html+=tile(e,false)}
