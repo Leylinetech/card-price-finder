@@ -392,6 +392,12 @@ main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-chil
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(7){animation-delay:.24s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(8){animation-delay:.28s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(n+9){animation-delay:.32s}
+.picked{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 10px 6px 6px;margin-bottom:12px;animation:pop .25s var(--ease)}
+.picked img{width:46px;border-radius:3px;display:block}
+.picked button{border:0;background:var(--chip);border-radius:9px;min-height:36px;padding:0 12px;font-weight:600;cursor:pointer}
+.sug .sug-head{grid-template-columns:1fr;min-height:40px;font-weight:600;color:var(--mute);position:sticky;top:-4px;background:var(--panel);z-index:1;border-radius:0}
+.sug button[data-k]{grid-template-columns:56px minmax(0,1fr);min-height:84px}
+.sug button[data-k] img,.sug button[data-k] .pp-ph{width:56px}
 .qstep{display:inline-flex;align-items:center;background:var(--chip);border-radius:12px;padding:2px}
 .qstep button{width:40px;height:40px;border:0;border-radius:10px;background:var(--panel);font-size:20px;font-weight:700;cursor:pointer;transition:transform .15s var(--ease)}
 .qstep button:active{transform:scale(.92)}
@@ -1182,8 +1188,8 @@ function viewEditor(id){
       </div>
       <div class="panel" style="margin:0 0 14px;background:var(--bg)">
         <h3 style="font-size:17px;margin-bottom:10px">Add a card</h3>
-        <div class="sug-wrap"><input id="edAddName" placeholder="Card name" aria-label="Card name to add" role="combobox" aria-autocomplete="list" aria-controls="edSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px"><div id="edSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
-        <div class="field" style="margin-top:10px">Printing<div class="pp" id="edPrint"></div></div>
+        <div class="sug-wrap"><input id="edAddName" placeholder="Search a card, then pick its printing" aria-label="Card name to add" role="combobox" aria-autocomplete="list" aria-controls="edSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px"><div id="edSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
+        <div id="edPicked" class="picked" hidden style="margin-top:10px"></div>
         <div class="row">
           <input id="edAddN" type="number" inputmode="numeric" min="1" max="99" value="4" aria-label="Copies" style="width:76px;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px">
           <select id="edAddBoard" aria-label="Add to" style="min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);font-size:16px"><option value="main">Main deck</option><option value="side">Sideboard</option></select>
@@ -1219,25 +1225,22 @@ function viewEditor(id){
   $('#edList').addEventListener('blur',split);
   $('#edList').addEventListener('input',prev);$('#edSide').addEventListener('input',prev);prev();
   // "Add a card": picture suggestions + printing picker, appended to the chosen list
-  let addName='';
-  const addPicker=makePrintPicker($('#edPrint'));
-  makeNameSuggest($('#edAddName'),$('#edSug'),n=>{addName=n;addPicker.load(n,'')});
-  $('#edAddName').addEventListener('change',async()=>{
-    const q=$('#edAddName').value.trim();if(q.length<2||norm(q)===norm(addName))return;
-    try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:q}));if(r.ok){const c=await r.json();cardInfo[nameKey(c.name)]=infoFromCard(c);addName=c.name;addPicker.load(c.name,'')}}catch{}
-  });
+  let addName='',addKey='';
+  const clearAdd=()=>{addName='';addKey='';showPicked($('#edPicked'),'');$('#edAddName').hidden=false};
+  makeNameSuggest($('#edAddName'),$('#edSug'),(n,k)=>{addName=n;addKey=k;$('#edAddName').value='';$('#edAddName').hidden=true;
+    showPicked($('#edPicked'),n,k,()=>{clearAdd();$('#edAddName').value=n;$('#edAddName').focus();$('#edAddName').dispatchEvent(new Event('input'))});$('#edAddN').focus();$('#edAddN').select()});
   // Enter in the add row adds the card instead of saving the whole deck
   for(const id of ['edAddName','edAddN'])$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.defaultPrevented){e.preventDefault();$('#edAddBtn').click()}});
   $('#edAddBtn').addEventListener('click',async()=>{
     let name=addName;
     const typed=$('#edAddName').value.trim();
-    if(!typed){$('#edAddName').focus();return}
-    if(!name||norm(name)!==norm(typed)){
+    if(!name&&!typed){$('#edAddName').focus();return}
+    if(!name){
       try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:typed}));if(r.ok){const c=await r.json();name=c.name;cardInfo[nameKey(c.name)]=infoFromCard(c)}else name=''}catch{name=''}
     }
     if(!name){toast('Card not found on Scryfall. Check the spelling.');return}
     const n=Math.max(1,Math.min(99,parseInt($('#edAddN').value)||1));
-    const pk=norm(name)===norm(addName)?addPicker.value:'';
+    const pk=addName?addKey:'';
     rememberPrint(name,pk);
     const[set,cn]=pk?pk.split('/'):['',''];
     const line=`${n} ${name}${pk?` (${set.toUpperCase()}) ${cn}`:''}${$('#edAddFoil').checked?' *F*':''}`;
@@ -1245,7 +1248,7 @@ function viewEditor(id){
     box.value=(box.value.trim()?box.value.replace(/\s+$/,'')+'\n':'')+line;
     prev();
     toast(`Added ${line} to the ${$('#edAddBoard').value==='side'?'sideboard':'main deck'}`);
-    addName='';$('#edAddName').value='';$('#edAddN').value=4;$('#edAddFoil').checked=false;addPicker.reset();
+    $('#edAddName').value='';$('#edAddN').value=4;$('#edAddFoil').checked=false;clearAdd();$('#edAddName').focus();
   });
   V.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{s=b.dataset.s;V.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
   $('#edForm').addEventListener('submit',e=>{
@@ -1287,7 +1290,7 @@ function viewDeck(id,autoPrice){
     </div>
     <div id="qaWrap" ${deckTab==='cards'?'':'hidden'}>
       <div class="row" style="margin:6px 0 2px">
-        <div class="sug-wrap" style="flex:1;min-width:200px"><input id="qaName" placeholder="Add a card to this deck…" aria-label="Add a card to this deck" role="combobox" aria-autocomplete="list" aria-controls="qaSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:46px;border:1px solid var(--line);padding:0 12px;background:var(--panel);font-size:16px"><div id="qaSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
+        <div class="sug-wrap" style="flex:1;min-width:200px"><input id="qaName" placeholder="Add a card: search, then pick a printing" aria-label="Add a card to this deck" role="combobox" aria-autocomplete="list" aria-controls="qaSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:46px;border:1px solid var(--line);padding:0 12px;background:var(--panel);font-size:16px"><div id="qaSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
         <select id="qaBoard" aria-label="Add to" style="min-height:46px;border:1px solid var(--line);padding:0 10px;background:var(--panel);font-size:16px"><option value="main">Main</option><option value="side">Sideboard</option></select>
         <label style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:42px"><input type="checkbox" id="deckQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit</label>
       </div>
@@ -1347,9 +1350,10 @@ function viewDeck(id,autoPrice){
     if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card);
   });
   $('#deckQE').addEventListener('change',e=>{store.set('cpf.qe',e.target.checked);renderCards(d)});
-  makeNameSuggest($('#qaName'),$('#qaSug'),n=>{
+  makeNameSuggest($('#qaName'),$('#qaSug'),(n,k)=>{
     const board=$('#qaBoard').value;
-    const q=deckAdd(d.id,n,1,{},board);
+    const[set,cn]=k?k.split('/'):['',''];rememberPrint(n,k);
+    const q=deckAdd(d.id,n,1,{set,cn},board);
     $('#qaName').value='';$('#qaName').focus();
     const o=ownedIndex(d.id).get(nameKey(n));
     toast(`${n} × ${q} in ${board==='side'?'sideboard':'main deck'}${o&&d.status!=='owned'?` · you own ${o.qty}`:''}`);
@@ -1718,46 +1722,81 @@ function makePrintPicker(el,onChange){
 // close an open printing list when tapping elsewhere
 document.addEventListener('click',e=>{for(const el of document.querySelectorAll('.pp[data-open]'))if(e._pp!==el&&!el.contains(e.target))el.dispatchEvent(new Event('pp-close'))});
 
-/* Card-name suggestions with pictures */
+/* Card search with pictures. Type a name, tap the card, and the same list shows every printing to choose from.
+   onPick(name, printingKey) — printingKey is "set/number", or "" for any printing. */
+const printLabel=p=>p?`${p.setName} (${String(p.set).toUpperCase()}) #${p.cn}`:'Any printing (cheapest)';
+const printPrice=p=>{const u=p?.p&&(p.p.usd||p.p.usd_foil||p.p.usd_etched);return u?fmt(toCad(+u,'usd')):''};
+const printSub=p=>p?[(p.released||'').slice(0,4),printPrice(p)].filter(Boolean).join(' · '):'Valued at its cheapest version';
 function makeNameSuggest(input,box,onPick){
-  let t,items=[],active=-1,seq=0;
+  let t,names=[],prints=null,cur='',active=-1,seq=0;
   const hide=()=>{box.hidden=true;input.setAttribute('aria-expanded','false');active=-1};
+  const rows=()=>[...box.querySelectorAll('button[data-n],button[data-k]')];
   const render=()=>{
-    box.innerHTML=items.map((n,i)=>{const ci=cardInfo[nameKey(n)]||{};return`<button type="button" role="option" id="sug-${i}" aria-selected="${i===active}" data-n="${esc(n)}">${ci.sm?`<img src="${url(ci.sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(n)}</b><br><span class="meta">${esc(ci.type||'')}</span></span></button>`}).join('');
-    box.hidden=!items.length;input.setAttribute('aria-expanded',String(!!items.length));
-    if(active>=0)input.setAttribute('aria-activedescendant','sug-'+active);else input.removeAttribute('aria-activedescendant');
+    if(prints){
+      box.innerHTML=`<button type="button" class="sug-head" data-back>‹ ${esc(cur)} · ${prints==='loading'?'loading printings…':prints.length+' printings · pick one'}</button>`+
+        (prints==='loading'?'':[null,...prints].map(p=>`<button type="button" role="option" data-k="${esc(p?p.set+'/'+p.cn:'')}">${(p?.sm||(!p&&cardInfo[nameKey(cur)]?.sm))?`<img loading="lazy" src="${url(p?p.sm:cardInfo[nameKey(cur)].sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(printLabel(p))}</b><br><span class="meta">${esc(printSub(p))}</span></span></button>`).join(''));
+    }else{
+      box.innerHTML=names.map(n=>{const ci=cardInfo[nameKey(n)]||{};return`<button type="button" role="option" data-n="${esc(n)}">${ci.sm?`<img src="${url(ci.sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(n)}</b><br><span class="meta">${esc(ci.type||'')}</span></span></button>`}).join('');
+    }
+    const any=prints||names.length;
+    box.hidden=!any;input.setAttribute('aria-expanded',String(!!any));
+    rows().forEach((r,i)=>r.setAttribute('aria-selected',String(i===active)));
+  };
+  const showPrints=async n=>{
+    cur=n;prints='loading';active=-1;input.value=n;render();box.scrollTop=0;
+    let list=[];try{list=await loadPrintings(n)}catch{}
+    if(cur!==n||prints===null)return;
+    prints=list;render();
   };
   input.addEventListener('input',()=>{
-    clearTimeout(t);const q=input.value.trim();
-    if(q.length<2){items=[];hide();return}
+    clearTimeout(t);prints=null;cur='';const q=input.value.trim();
+    if(q.length<2){names=[];hide();return}
     t=setTimeout(async()=>{
       const my=++seq;
       try{
         const r=await scryFetch('https://api.scryfall.com/cards/autocomplete?'+new URLSearchParams({q}));
-        const d=await r.json();if(my!==seq)return;
-        items=(d.data||[]).slice(0,8);active=-1;render();
-        // fetch pictures for the suggestions in one request
-        const need=items.filter(n=>!cardInfo[nameKey(n)]?.sm);
+        const d=await r.json();if(my!==seq||prints)return;
+        names=(d.data||[]).slice(0,8);active=-1;
+        // a full, exact name goes straight to its printings
+        const exact=names.find(n=>norm(n)===norm(q));
+        if(exact&&document.activeElement===input){showPrints(exact);return}
+        render();
+        const need=names.filter(n=>!cardInfo[nameKey(n)]?.sm);
         if(need.length){
           const r2=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:need.map(n=>({name:n.split(' // ')[0]}))})});
           if(r2.ok){const d2=await r2.json();for(const c of d2.data||[]){cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c)}store.set('cpf.ci',cardInfo)}
-          if(my===seq&&!box.hidden)render();
+          if(my===seq&&!box.hidden&&!prints)render();
         }
       }catch{}
     },250);
   });
-  const pick=n=>{input.value=n;items=[];hide();onPick(n)};
-  box.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-n]');if(b){e.preventDefault();pick(b.dataset.n)}});
-  box.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)pick(b.dataset.n)});
+  const act=b=>{
+    if(!b)return;
+    if('back' in b.dataset){prints=null;cur='';active=-1;render();return}
+    if('n' in b.dataset){showPrints(b.dataset.n);return}
+    const name=cur,key=b.dataset.k;
+    prints=null;names=[];hide();
+    onPick(name,key);
+  };
+  box.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()});
+  box.addEventListener('click',e=>act(e.target.closest('button')));
   input.addEventListener('keydown',e=>{
-    if(box.hidden||!items.length)return;
-    if(e.key==='ArrowDown'){e.preventDefault();active=(active+1)%items.length;render()}
-    else if(e.key==='ArrowUp'){e.preventDefault();active=(active-1+items.length)%items.length;render()}
-    else if(e.key==='Enter'&&active>=0){e.preventDefault();pick(items[active])}
-    else if(e.key==='Escape'){hide()}
+    if(box.hidden)return;const rs=rows();if(!rs.length)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+rs.length)%rs.length;rs.forEach((r,i)=>r.setAttribute('aria-selected',String(i===active)));rs[active].scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){e.preventDefault();act(rs[active>=0?active:0])}
+    else if(e.key==='Escape'){prints=null;hide()}
   });
-  input.addEventListener('blur',()=>setTimeout(hide,150));
+  input.addEventListener('blur',()=>setTimeout(hide,180));
+  input.addEventListener('focus',()=>{if(prints||names.length)render()});
   return{hide};
+}
+/* the card + printing chosen in an add form */
+function showPicked(el,name,key,onClear){
+  if(!name){el.hidden=true;el.innerHTML='';return}
+  const p=(printsList.get(nameKey(name))||[]).find(x=>x.set+'/'+x.cn===key)||null,im=p?.sm||cardInfo[nameKey(name)]?.sm;
+  el.hidden=false;
+  el.innerHTML=`${im?`<img src="${url(im)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(name)}</b><br><span class="meta">${esc(printLabel(p))}${p&&printSub(p)?' · '+esc(printSub(p)):''}</span></span><button type="button">Change</button>`;
+  el.querySelector('button').onclick=onClear;
 }
 function rememberPrint(name,key){
   if(!key)return;
@@ -1771,9 +1810,9 @@ function viewBinder(){
       <h3>Add cards</h3>
       <div>
         <div>
-          <div class="sug-wrap"><input id="binName" placeholder="Card name" aria-label="Card name" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="binSug" aria-expanded="false" autocomplete="off" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px"><div id="binSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
+          <div class="sug-wrap"><input id="binName" placeholder="Search a card, then pick its printing" aria-label="Card name" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="binSug" aria-expanded="false" autocomplete="off" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px"><div id="binSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
           <div class="dgrid" style="margin-top:10px">
-            <div class="field" style="grid-column:1/-1">Printing<div class="pp" id="binPrint"></div></div>
+            <div id="binPicked" class="picked" style="grid-column:1/-1" hidden></div>
             <label class="field">Condition<select id="binCond">${condOptions('NM')}</select></label>
             <label class="field">Language<select id="binLang">${langOptions('en')}</select></label>
           </div>
@@ -1814,33 +1853,30 @@ function viewBinder(){
   });
   $('#binValue').addEventListener('change',e=>{if(e.target.id==='valSrc'){store.set('cpf.valSrc',e.target.value);renderBinderValue();renderBinderGrid()}});
 
-  // name -> suggestions with pictures, then that card's printings with pictures
-  let prT,resolved='';
-  const picker=makePrintPicker($('#binPrint'));
+  // one search box: card name, then its printings, in the same list
+  let resolved='',pickedKey='';
   const resolveName=async()=>{
     const q=$('#binName').value.trim();if(q.length<2)return'';
     try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:q}));if(!r.ok)return'';const c=await r.json();
       cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c);store.set('cpf.ci',cardInfo);return c.name}catch{return''}
   };
-  const loadPicker=async()=>{const n=await resolveName();if(!n||n===resolved)return;resolved=n;await picker.load(n,'')};
-  makeNameSuggest($('#binName'),$('#binSug'),n=>{clearTimeout(prT);if(n!==resolved){resolved=n;picker.load(n,'')}});
-  $('#binName').addEventListener('input',e=>{clearTimeout(prT);if(e.target.value.trim().length>=3)prT=setTimeout(loadPicker,1200)});
-  $('#binName').addEventListener('change',loadPicker);
+  const clearPick=()=>{resolved='';pickedKey='';showPicked($('#binPicked'),'');$('#binName').hidden=false};
+  makeNameSuggest($('#binName'),$('#binSug'),(n,k)=>{resolved=n;pickedKey=k;$('#binName').value='';$('#binName').hidden=true;
+    showPicked($('#binPicked'),n,k,()=>{clearPick();$('#binName').value=n;$('#binName').focus();$('#binName').dispatchEvent(new Event('input'))});$('#binN').focus()});
   $('#binAdd').addEventListener('submit',async e=>{
     e.preventDefault();
-    if(!$('#binName').value.trim()){$('#binName').focus();return}
-    const exact=resolved&&norm(resolved).startsWith(norm($('#binName').value.trim()).slice(0,3))?resolved:await resolveName();
+    if(!resolved&&!$('#binName').value.trim()){$('#binName').focus();return}
+    const exact=resolved||await resolveName();
     if(!exact){toast('Card not found on Scryfall. Check the spelling.');return}
     const n=Math.max(1,Math.min(999,parseInt($('#binN').value)||1)),foil=$('#binFoil').checked;
-    const pk=resolved===exact?picker.value:'';
+    const pk=pickedKey;
     const[set,cn]=pk?pk.split('/'):['',''];
     rememberPrint(exact,pk);
     const det={set,cn,cond:$('#binCond').value,lang:$('#binLang').value};
     binderAdd(exact,n,foil,true,det);
     const tag=detailTag(makeEntry(exact,n,foil,det));
     toast(`Added ${n} × ${exact}${tag?' ('+tag+')':''}${foil?' foil':''}`);
-    $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;resolved='';
-    picker.reset();
+    $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;clearPick();$('#binName').focus();
     renderBinderGrid();
     if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
   });
