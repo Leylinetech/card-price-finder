@@ -11,6 +11,9 @@
 // GET /meta?format=modern -> { archetypes: [{ name, share, winRate, lists: [...] }], ... }
 //   Recent tournament archetypes and decklists from TopDeck.gg. Needs a secret named TOPDECK_KEY.
 
+// Bump when the app needs new relay features; the app warns when the deployed relay is older.
+const RELAY_VERSION = 5;
+
 const STORES = {
   '401': { host: 'https://store.401games.ca', name: '401 Games' },
   f2f: { host: 'https://facetofacegames.com', name: 'Face to Face Games' },
@@ -35,7 +38,7 @@ export default {
       return sync(req, env, cors);
     }
     if (req.method !== 'GET') return json({ error: 'GET only' }, cors, 405);
-    if (url.pathname === '/health') return json({ ok: true, stores: Object.keys(STORES), db: !!(env.DB && env.SYNC_KEY), meta: !!env.TOPDECK_KEY }, cors);
+    if (url.pathname === '/health') return json({ ok: true, version: RELAY_VERSION, stores: Object.keys(STORES), db: !!(env.DB && env.SYNC_KEY), meta: !!env.TOPDECK_KEY }, cors);
     if (url.pathname === '/meta') return meta(url, env, ctx, cors);
     if (url.pathname !== '/price') return json({ error: 'Not found' }, cors, 404);
 

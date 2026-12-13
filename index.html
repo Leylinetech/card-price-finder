@@ -421,6 +421,22 @@ function writeLocal(){
 }
 function saveDecks(){writeLocal();scheduleSync()}
 
+/* ---- relay version: warn when the deployed worker.js is older than this app needs ---- */
+const RELAY_NEEDED=5;
+let relayVersion=null;
+async function checkRelay(){
+  if(!settings.relay)return;
+  try{const r=await fetch(settings.relay+'/health');const d=await r.json();relayVersion=+d.version||1}catch{return}
+  showRelayBanner();
+}
+function showRelayBanner(){
+  const old=relayVersion!=null&&relayVersion<RELAY_NEEDED;
+  let el=document.getElementById('relayWarn');
+  if(!old){el?.remove();return}
+  if(!el){el=document.createElement('div');el.id='relayWarn';el.className='wrap';document.querySelector('header').after(el)}
+  el.innerHTML=`<div class="err" style="margin-top:12px"><b>Your Cloudflare relay needs updating.</b> It's running an older worker.js, so card printings, conditions and languages are dropped when your decks and binder sync. In Cloudflare, open your relay → Edit code, paste the latest worker/worker.js from the repo, and Deploy.</div>`;
+}
+
 /* ---- sync with the database on the relay ---- */
 const syncOn=()=>!!(settings.relay&&store.get('cpf.syncKey',''));
 let syncT,syncing=null;
@@ -438,7 +454,8 @@ async function syncNow(manual){
       if(!r.ok||!Array.isArray(d.decks)){syncStatus('Sync failed. Your decks are still saved on this device.');return}
       const before=JSON.stringify(decks);
       const local=new Map(decks.map(x=>[x.id,x]));
-      decks=d.decks.filter(x=>!x.deleted).map(x=>{const l=local.get(x.id);return l&&(l.updated||0)>(x.updated||0)?l:x});
+      // keep this device's copy unless the server has a strictly newer one
+      decks=d.decks.filter(x=>!x.deleted).map(x=>{const l=local.get(x.id);return l&&(l.updated||0)>=(x.updated||0)?l:x});
       for(const l of local.values())if(!d.decks.some(x=>x.id===l.id))decks.push(l);
       tombs=[];writeLocal();
       syncStatus('Synced '+new Date().toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}));
@@ -1283,6 +1300,7 @@ V.addEventListener('click',async e=>{
     try{const r=await fetch(v+'/health');const d=await r.json();m.textContent=d.ok?'Connected. 401 Games and Face to Face prices are on.'+(d.db?' Deck sync is available.':' Deck sync isn’t set up on the relay yet.'):'The relay answered, but not as expected.'}
     catch{m.textContent='Could not reach the relay. Check the address, and that this site is in the relay’s allowed list.'}
     priceCache={};store.set('cpf.pc',{});
+    checkRelay();
   }
   if(t.id==='saveSync'){const k=$('#syncKey').value.trim();store.set('cpf.syncKey',k);if(!k){syncStatus('Sync is off.');return}syncStatus('Syncing…');await syncNow(true)}
   if(t.id==='exp'||t.id==='expCopy'){
@@ -1796,6 +1814,7 @@ $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTa
 $('#sort').value=state.sort;
 $('#priced').checked=state.priced;
 chips();showFx();route();
+checkRelay();
 syncNow();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncNow()});
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
