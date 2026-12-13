@@ -167,6 +167,31 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 .na{color:var(--mute);font-size:12px}
 .small{font-size:12px;color:var(--mute);font-weight:400}
 @media(max-width:600px){table.cards{font-size:13px}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;text-align:start!important}.stack td:nth-child(-n+2){grid-column:1/-1}.stack td::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}.stack td:nth-child(-n+2)::before{display:none}}
+.tabs2{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px}
+.cgroup{margin:18px 0 6px}
+.cgroup h3{font-size:18px;margin-bottom:10px}
+.cgroup h3 small{font-family:Inter,sans-serif;font-size:14px;color:var(--mute);font-weight:500}
+.vcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:22px 14px;align-items:start;margin-top:14px}
+@media(max-width:420px){.vcols{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px}}
+.vcol h3{font-size:17px;margin-bottom:8px}
+.vcol h3 small{font-family:Inter,sans-serif;font-size:14px;color:var(--mute);font-weight:500}
+.vstack .vcard+.vcard{margin-top:-113%}
+.vstack .vcard:hover,.vstack .vcard:focus-visible{z-index:2}
+.vcard{position:relative;border:0;padding:0;background:none;cursor:zoom-in;display:block;width:100%;text-align:left}
+.vcard img,.vcard .ph{width:100%;aspect-ratio:63/88;border-radius:4.75%/3.5%;display:block;object-fit:cover;background:var(--chip);box-shadow:0 1px 3px rgb(0 0 0/.25)}
+.vcard .ph{display:flex;align-items:flex-start;justify-content:center;padding:10% 8px 8px 30px;font-size:12px;font-weight:600;text-align:center;color:var(--ink);border:1px solid var(--line)}
+.vcard .bd{position:absolute;top:11.5%;left:-4px;right:3%;display:flex;gap:4px;align-items:center;pointer-events:none}
+.vcard .q{background:var(--ink);color:var(--bg);font-weight:800;font-family:Rubik,Inter,sans-serif;font-size:14px;line-height:1.3;border-radius:0 8px 8px 0;padding:1px 8px 1px 7px;box-shadow:0 1px 3px rgb(0 0 0/.35);margin-right:auto}
+.vcard .f,.vcard .o{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 5px;box-shadow:0 1px 2px rgb(0 0 0/.3)}
+.vcard .f{background:var(--gold);color:#18181b}
+.vcard .o{background:var(--warn);color:var(--ink)}
+.lrows{display:flex;flex-direction:column}
+.lrow{display:grid;grid-template-columns:auto 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;text-align:left;width:100%}
+.lrow img,.lrow .ph{width:44px;aspect-ratio:63/88;border-radius:3px;object-fit:cover;background:var(--chip);display:block}
+.lrow .qq{font-family:Rubik,Inter,sans-serif;font-weight:800;font-size:17px;min-width:1.6em;text-align:right}
+.lrow .nm2{font-weight:600;line-height:1.25}
+.lrow .ty{font-size:12.5px;color:var(--mute)}
+.lrow .pr{font-size:14px;font-weight:600;white-space:nowrap}
 .danger{background:none;border:1px solid var(--red);color:var(--red)}
 @media(prefers-color-scheme:dark){.danger{color:#ff8a9b;border-color:#ff8a9b}}
 </style>
@@ -234,7 +259,51 @@ const toCad=(v,cur)=>v==null||v===''?null:+v*(cur==='eur'?state.fx.eur:state.fx.
 /* =================== price sources =================== */
 // Scryfall asks for ~10 requests a second at most.
 let scryGate=Promise.resolve();
-function scryFetch(u){const p=scryGate.then(()=>fetch(u,{headers:{Accept:'application/json'}}));scryGate=p.then(()=>sleep(110),()=>sleep(110));return p}
+function scryFetch(u,opt={}){const p=scryGate.then(()=>fetch(u,{...opt,headers:{Accept:'application/json',...(opt.headers||{})}}));scryGate=p.then(()=>sleep(110),()=>sleep(110));return p}
+
+/* card images + types for deck views, fetched 75 at a time from Scryfall's collection endpoint */
+const CI_TTL=14*864e5;
+let cardInfo=store.get('cpf.ci',{});
+const cardFull=new Map();
+const TYPES=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land'];
+// artifact lands count as lands, artifact creatures as creatures
+const TYPE_PRIORITY=['Land','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment'];
+const typeOf=t=>{const f=String(t||'').split(' // ')[0].split(' — ')[0];return TYPE_PRIORITY.find(x=>f.includes(x))||'Other'};
+function infoFromCard(c){
+  const im=c.image_uris||c.card_faces?.[0]?.image_uris||{};
+  return{n:c.name,img:im.normal||im.small||'',sm:im.small||im.normal||'',type:c.type_line||c.card_faces?.[0]?.type_line||'',cmc:c.cmc??0,t:Date.now()};
+}
+async function loadCardInfo(names){
+  const now=Date.now();
+  const need=[...new Set(names.map(nameKey))].filter(k=>!cardInfo[k]||now-cardInfo[k].t>CI_TTL);
+  if(!need.length)return false;
+  const byKey=new Map(names.map(n=>[nameKey(n),n]));
+  for(let i=0;i<need.length;i+=75){
+    const chunk=need.slice(i,i+75);
+    try{
+      const r=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:chunk.map(k=>({name:byKey.get(k).split(' // ')[0]}))})});
+      if(!r.ok)continue;
+      const d=await r.json();
+      for(const c of d.data||[]){const k=nameKey(c.name);cardInfo[k]=infoFromCard(c);cardFull.set(k,c)}
+      for(const nf of d.not_found||[])if(nf.name)cardInfo[nameKey(nf.name)]={missing:true,t:now};
+    }catch{}
+  }
+  for(const k in cardInfo)if(now-cardInfo[k].t>CI_TTL*2)delete cardInfo[k];
+  store.set('cpf.ci',cardInfo);
+  return true;
+}
+async function openDeckCard(name){
+  const k=nameKey(name);
+  let c=cardFull.get(k);
+  if(!c){
+    toast('Loading card…');
+    try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({exact:name}));if(r.ok){c=await r.json();cardFull.set(k,c)}}catch{}
+  }
+  if(!c){toast('Could not load this card');return}
+  const n=normMagic(c);n.main=n.prices[0]?toCad(n.prices[0].val,n.prices[0].cur):null;
+  document.getElementById('toast').hidden=true;
+  openCard(n);
+}
 
 /* ---- single-card search (Search tab) ---- */
 async function scry(q){
@@ -645,15 +714,24 @@ function viewEditor(id){
 
 const deckPrices={};// id -> {key: result}
 let pricingRun=0;
+let deckTab='cards';
+const cardLayout=()=>store.get('cpf.layout','visual');
 function viewDeck(id,autoPrice){
   const d=deckById(id);
   if(!d){location.hash='#decks';return}
+  if(autoPrice)deckTab='prices';
   const cond=settings.cond, mix=settings.mix;
   const owned=d.status==='owned';
   V.innerHTML=`
     <div class="dhead"><div><h2>${esc(d.name)}</h2>
       <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span> <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
       <div class="row"><a class="btn alt" href="#decks">All decks</a><a class="btn alt" href="#edit-${esc(d.id)}">Edit</a></div></div>
+    <div class="tabs2">
+      <div class="seg" role="group" aria-label="Deck view"><button type="button" data-tab="cards" aria-pressed="${deckTab==='cards'}">Cards</button><button type="button" data-tab="prices" aria-pressed="${deckTab==='prices'}">Prices</button></div>
+      <div class="seg" role="group" aria-label="Card layout" id="layoutSeg" ${deckTab==='cards'?'':'hidden'}><button type="button" data-lay="visual" aria-pressed="${cardLayout()==='visual'}">Images</button><button type="button" data-lay="list" aria-pressed="${cardLayout()==='list'}">List</button></div>
+    </div>
+    <div id="cardPane" ${deckTab==='cards'?'':'hidden'}></div>
+    <div id="pricePane" ${deckTab==='prices'?'':'hidden'}>
     <div class="panel">
       <div class="opts">
         <div class="seg" role="group" aria-label="Condition"><button type="button" data-cond="nm" aria-pressed="${cond==='nm'}">Near Mint</button><button type="button" data-cond="any" aria-pressed="${cond==='any'}">Any condition</button></div>
@@ -665,12 +743,27 @@ function viewDeck(id,autoPrice){
       <div id="progWrap" hidden><div class="prog"><i id="progBar"></i></div><div class="meta" id="progTxt"></div></div>
     </div>
     <div id="result"></div>
+    </div>
     <div class="row" style="margin-top:28px"><button class="btn alt" id="copyList" type="button">Copy deck list</button><button class="btn danger" id="delBtn" type="button">Delete deck</button></div>`;
 
   V.querySelectorAll('[data-cond]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.cond',b.dataset.cond);delete deckPrices[d.id];viewDeck(d.id,true)}));
   $('#skipOwn')?.addEventListener('change',e=>{store.set('cpf.skipOwned',e.target.checked);showResult(d)});
   V.querySelectorAll('[data-mix]').forEach(b=>b.addEventListener('change',()=>{store.set('cpf.mix',[...V.querySelectorAll('[data-mix]:checked')].map(x=>x.dataset.mix));showResult(d)}));
   $('#priceBtn').addEventListener('click',()=>priceDeck(d,!!deckPrices[d.id]));
+  V.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+    deckTab=b.dataset.tab;
+    V.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    $('#cardPane').hidden=deckTab!=='cards';$('#pricePane').hidden=deckTab!=='prices';$('#layoutSeg').hidden=deckTab!=='cards';
+    if(deckTab==='cards')renderCards(d);
+  }));
+  V.querySelectorAll('[data-lay]').forEach(b=>b.addEventListener('click',()=>{
+    store.set('cpf.layout',b.dataset.lay);
+    V.querySelectorAll('[data-lay]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    renderCards(d);
+  }));
+  $('#cardPane').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
+  renderCards(d);
+  loadCardInfo(d.cards.map(c=>c.name)).then(changed=>{if(changed&&$('#cardPane')&&location.hash==='#deck-'+d.id)renderCards(d)});
   $('#statusBtn').addEventListener('click',()=>{d.status=owned?'planning':'owned';d.updated=Date.now();saveDecks();toast(d.status==='owned'?'Marked as owned. These cards now count as yours.':'Marked as planning');viewDeck(d.id)});
   $('#copyList').addEventListener('click',()=>copy(listText(d)));
   const del=$('#delBtn');
@@ -681,6 +774,40 @@ function viewDeck(id,autoPrice){
   if(deckPrices[d.id])showResult(d);
   else if(autoPrice)priceDeck(d,false);
   else showOwnedOnly(d);
+}
+
+function renderCards(d){
+  const pane=$('#cardPane');if(!pane)return;
+  const own=d.status==='owned'?new Map():ownedIndex(d.id);
+  const lay=cardLayout();
+  const prices=deckPrices[d.id];
+  const cheapest=c=>{const p=prices?.[norm(c.name)+'|'+(c.foil?1:0)];if(!p)return null;const v=Object.values(p).map(x=>x?.cad).filter(x=>x!=null);return v.length?Math.min(...v):null};
+  const HEAD={Creature:'Creatures',Planeswalker:'Planeswalkers',Battle:'Battles',Instant:'Instants',Sorcery:'Sorceries',Artifact:'Artifacts',Enchantment:'Enchantments',Land:'Lands',Other:'Other',Loading:'Loading cards','Not found':'Not found on Scryfall'};
+  const ORDER=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other','Not found','Loading'];
+  // main deck split by card type; sideboard and maybeboard each one group
+  const groups=[];
+  const main=d.cards.filter(c=>c.board==='main');
+  const byType=new Map();
+  for(const c of main){
+    const ci=cardInfo[nameKey(c.name)];
+    const g=ci?(ci.missing?'Not found':typeOf(ci.type)):'Loading';
+    if(!byType.has(g))byType.set(g,[]);byType.get(g).push(c);
+  }
+  for(const g of ORDER)if(byType.has(g))groups.push({head:HEAD[g],cards:byType.get(g)});
+  for(const[b,label]of[['side','Sideboard'],['maybe','Maybeboard']]){const cs=d.cards.filter(c=>c.board===b);if(cs.length)groups.push({head:label,cards:cs})}
+  for(const g of groups)g.cards.sort((x,y)=>((cardInfo[nameKey(x.name)]?.cmc??99)-(cardInfo[nameKey(y.name)]?.cmc??99))||x.name.localeCompare(y.name));
+  if(!groups.length){pane.innerHTML='<p class="meta">This deck has no cards yet. Tap Edit to add some.</p>';return}
+  const n=cs=>cs.reduce((s,c)=>s+c.qty,0);
+  const intro=`<p class="meta" style="margin:12px 0 0">${countCards(d,'main')} cards in the main deck${countCards(d,'side')?` · ${countCards(d,'side')} in the sideboard`:''}. Tap a card to see it large with prices.</p>`;
+  if(lay==='visual'){
+    pane.innerHTML=intro+`<div class="vcols">${groups.map(g=>`<section class="vcol"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="vstack">${g.cards.map(c=>{
+      const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));
+      return`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.qty+' × '+c.name)}">${ci?.img?`<img loading="lazy" src="${url(ci.img)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`}<span class="bd"><span class="q">${c.qty}</span>${c.foil?'<span class="f">FOIL</span>':''}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`}).join('')}</div></section>`).join('')}</div>`;
+    return;
+  }
+  pane.innerHTML=intro+groups.map(g=>`<section class="cgroup"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="lrows">${g.cards.map(c=>{
+    const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));const pr=cheapest(c);
+    return`<button class="lrow" type="button" data-card="${esc(c.name)}"><span class="qq">${c.qty}</span>${ci?.sm?`<img loading="lazy" src="${url(ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}${c.foil?' <span class="tag">Foil</span>':''}</span><br><span class="ty">${esc(ci?.type||'')}${o?` · <b style="color:var(--ink)">${esc(ownText(o))}</b>`:''}</span></span><span class="pr">${pr!=null?fmt(pr):''}</span></button>`}).join('')}</div></section>`).join('');
 }
 
 function showOwnedOnly(d){
@@ -707,6 +834,7 @@ async function priceDeck(d,force){
   });
   if(my!==pricingRun||!$('#result'))return;
   deckPrices[d.id]=res;
+  if(cardLayout()==='list')renderCards(d);
   $('#progWrap').hidden=true;$('#priceBtn').disabled=false;$('#priceBtn').textContent='Refresh prices';
   showResult(d);
 }
