@@ -106,16 +106,21 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .empty{text-align:center;color:var(--mute);padding:48px 16px}
 </style>
 <main class="wrap" id="viewSearch">
-  <div class="bar">
+  <div class="bar" style="flex-wrap:nowrap">
     <div class="count" id="count" aria-live="polite">Search for a card to see prices</div>
-    <label>Add to <select id="addTarget" aria-label="Add cards to"></select></label>
-    <select id="sort" aria-label="Sort">
-      <option value="price-desc">Price: high to low</option>
-      <option value="price-asc">Price: low to high</option>
-      <option value="new">Newest set first</option>
-      <option value="name">Name A–Z</option>
-    </select>
-    <label><input type="checkbox" id="priced"> Only cards with a price</label>
+    <button type="button" class="ibtn" data-opt="sOpt" aria-controls="sOpt" aria-expanded="false" aria-label="Sort and options"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg></button>
+  </div>
+  <div class="panel opt" id="sOpt" hidden>
+    <div class="opts">
+      <label>Add cards to <select id="addTarget" aria-label="Add cards to"></select></label>
+      <label>Sort <select id="sort" aria-label="Sort">
+        <option value="price-desc">Price: high to low</option>
+        <option value="price-asc">Price: low to high</option>
+        <option value="new">Newest set first</option>
+        <option value="name">Name A–Z</option>
+      </select></label>
+      <label><input type="checkbox" id="priced"> Only cards with a price</label>
+    </div>
   </div>
   <div class="chips" id="chips"></div>
   <div id="errs"></div>
@@ -404,6 +409,25 @@ main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-chil
 @keyframes inD{from{opacity:0;transform:translateY(-40%) scale(.92)}}
 .dl img.in-left{animation:inL .35s var(--ease)}.dl img.in-right{animation:inR .35s var(--ease)}.dl img.in-up{animation:inU .35s var(--ease)}.dl img.in-down{animation:inD .35s var(--ease)}
 .swhint{text-align:center;margin-top:8px;font-size:12.5px}
+.sbar{display:flex;gap:8px;align-items:flex-start;margin:10px 0 12px}
+.sbar .sug-wrap{flex:1}
+.sbar input{width:100%;min-height:50px;border:1px solid var(--line);padding:0 12px 0 42px;font-size:16px;box-shadow:var(--sh);background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 12px center/20px no-repeat}
+.ibtn{width:50px;height:50px;flex:none;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:var(--sh);text-decoration:none;font-size:24px;line-height:1;transition:transform .15s var(--ease),background .2s,color .2s}
+.ibtn:active{transform:scale(.94)}
+.ibtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ibtn.sm{width:42px;height:42px;border-radius:12px;box-shadow:none}
+.opt{margin:0 0 14px;animation:pop .22s var(--ease)}
+.opt h4{margin:16px 0 8px;font-size:13px;color:var(--mute);font-weight:600}
+.opt h4:first-child{margin-top:0}
+.opt select{min-height:44px;border:1px solid var(--line);padding:0 10px;background:var(--bg);font-size:16px}
+.sug.inline{position:static;margin-top:6px;box-shadow:none;max-height:46vh}
+.sug-label{padding:6px 8px 2px;font-size:12px;font-weight:600;color:var(--mute)}
+.vchip{border:0;background:var(--chip);border-radius:999px;min-height:42px;padding:0 16px;font-weight:700;font-family:Outfit,Inter,sans-serif;cursor:pointer;font-size:17px;white-space:nowrap;transition:transform .15s var(--ease),background .2s,color .2s}
+.vchip[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+.tabs2{justify-content:space-between;flex-wrap:nowrap}
+.dhead{flex-wrap:nowrap;align-items:flex-start}
+.dhead h2{overflow-wrap:anywhere}
 .mlist{animation:rise .35s var(--ease) backwards;margin-top:4px}
 .mlist .cgroup{margin:14px 0 4px}.mlist .cgroup h3{font-size:16px;margin-bottom:4px}
 .picked{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 10px 6px 6px;margin-bottom:12px;animation:pop .25s var(--ease)}
@@ -484,6 +508,10 @@ document.addEventListener('pointermove',e=>{
   const r=im.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
   im.style.transform=`perspective(900px) rotateY(${px*12}deg) rotateX(${-py*12}deg) scale(1.02)`;
 });
+const SLIDERS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>';
+const optOpen={};// which option panels are open, kept across re-renders
+const optBtn=(id,label='Filters and options',cls='')=>`<button type="button" class="ibtn ${cls}" data-opt="${id}" aria-controls="${id}" aria-expanded="${!!optOpen[id]}" aria-label="${label}">${SLIDERS}</button>`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(!b)return;const p=document.getElementById(b.dataset.opt);if(!p)return;p.hidden=!p.hidden;optOpen[b.dataset.opt]=!p.hidden;b.setAttribute('aria-expanded',String(!p.hidden))});
 let toastT;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=true;void t.offsetWidth;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied')}catch{toast('Copy did not work in this browser')}}
@@ -1164,14 +1192,18 @@ function chips(){
 const V=$('#viewDecks');
 const deckTotals=store.get('cpf.totals',{});
 
+let deckQ='';
 function viewDeckList(){
   const relayOk=!!settings.relay;
   V.innerHTML=`
-    <div class="dhead"><h2>Your decks</h2><div class="row"><a class="btn alt" href="#meta">Meta decks</a><a class="btn" href="#new">New deck</a></div></div>
-    ${(()=>{const fs=[...new Set(realDecks().map(d=>d.format||''))];if(fs.length<2)return'';const cur=store.get('cpf.deckFmt','');
-      return`<div class="chips" style="margin:0 0 12px"><button type="button" data-fmt="" ${!cur?'style="background:var(--ink);color:var(--bg)"':''}>All</button>${FORMATS.filter(([k])=>fs.includes(k)).map(([k,l])=>`<button type="button" data-fmt="${k}" ${cur===k?'style="background:var(--ink);color:var(--bg)"':''}>${esc(l)}</button>`).join('')}${fs.includes('')?`<button type="button" data-fmt="none" ${cur==='none'?'style="background:var(--ink);color:var(--bg)"':''}>No format</button>`:''}</div>`})()}
-    ${relayOk?'':`<div class="panel" style="background:var(--warn);border-color:transparent"><b>401 Games and Face to Face prices are off.</b> They need the small price relay set up once. See Settings below. TCGplayer and Cardmarket prices work now.</div>`}
-    ${realDecks().length?`<div class="decklist">${realDecks().filter(d=>{const cur=store.get('cpf.deckFmt','');return!cur||(cur==='none'?!d.format:d.format===cur)}).sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
+    <div class="dhead"><h2>Decks</h2><div class="row" style="flex-wrap:nowrap"><a class="btn alt" href="#meta">Meta</a><a class="btn" href="#new">+ New</a></div></div>
+    ${realDecks().length?`<div class="sbar"><div class="sug-wrap"><input id="deckQ" type="search" placeholder="Search your decks" aria-label="Search your decks" value="${esc(deckQ)}" autocomplete="off"></div>${optBtn('dlOpt','Filters and settings')}</div>`:''}
+    <div class="panel opt" id="dlOpt" ${optOpen.dlOpt?'':'hidden'}>
+    ${(()=>{const fs=[...new Set(realDecks().map(d=>d.format||''))];if(fs.length<2)return'<p class="meta" style="margin:0 0 10px">Give decks a format (in Edit) to filter by format here.</p>';const cur=store.get('cpf.deckFmt','');
+      return`<h4>Format</h4><div class="chips" style="margin:0 0 12px"><button type="button" data-fmt="" ${!cur?'style="background:var(--ink);color:var(--bg)"':''}>All</button>${FORMATS.filter(([k])=>fs.includes(k)).map(([k,l])=>`<button type="button" data-fmt="${k}" ${cur===k?'style="background:var(--ink);color:var(--bg)"':''}>${esc(l)}</button>`).join('')}${fs.includes('')?`<button type="button" data-fmt="none" ${cur==='none'?'style="background:var(--ink);color:var(--bg)"':''}>No format</button>`:''}</div>`})()}
+    <button class="btn alt" type="button" id="openSettings">Settings, sync and backup</button>
+    </div>
+    ${realDecks().length?`<div class="decklist">${realDecks().filter(d=>!deckQ||norm(d.name).includes(norm(deckQ))||norm(FNAME[d.format]||'').includes(norm(deckQ))).filter(d=>{const cur=store.get('cpf.deckFmt','');return!cur||(cur==='none'?!d.format:d.format===cur)}).sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
       const t=deckTotals[d.id];
       const fanOp=ownedPrints();
       const fan=d.cards.filter(c=>c.board==='main').map(c=>({c,ci:cardInfo[nameKey(c.name)]})).filter(x=>x.ci&&!x.ci.missing&&(x.ci.sm)).sort((a,b)=>(typeOf(a.ci.type)==='Land')-(typeOf(b.ci.type)==='Land')||(b.ci.cmc||0)-(a.ci.cmc||0)).slice(0,3);
@@ -1182,7 +1214,11 @@ function viewDeckList(){
         ${t?`<div class="meta">Best price last check: <b style="color:var(--ink)">${fmt(t.total)}</b> (${esc(t.label)})</div>`:''}
       </a>`}).join('')}</div>`
     :`<div class="panel"><h3>No decks yet</h3><p>Paste a deck list to price it at 401 Games, Face to Face, TCGplayer and Cardmarket, and see whether one store or a mix is cheaper. Mark decks you own, and the app warns you before you buy those cards again.</p><a class="btn" href="#new">Add your first deck</a></div>`}
-    ${settingsPanel()}`;
+    ${realDecks().length?'':settingsPanel().replace('style="margin-top:28px"','style="margin-top:28px"')}
+    ${realDecks().length?settingsPanel():''}`;
+  const dq=$('#deckQ');
+  if(dq)dq.addEventListener('input',()=>{deckQ=dq.value;viewDeckList();const el=$('#deckQ');el.focus();el.setSelectionRange(el.value.length,el.value.length)});
+  $('#openSettings').addEventListener('click',()=>{const st=$('#settings');st.open=true;st.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})});
   // card art for the deck tiles (first 300 different cards), then redraw once
   loadCardInfo([...new Set(realDecks().flatMap(d=>d.cards.filter(c=>c.board==='main').map(c=>c.name)))].slice(0,300)).then(ch=>{if(ch&&location.hash==='#decks')viewDeckList()});
 }
@@ -1226,20 +1262,9 @@ function viewEditor(id){
       <div class="row" style="margin-bottom:12px">
         <div class="seg" role="group" aria-label="Status"><button type="button" data-s="planning" aria-pressed="${(d?.status||'planning')==='planning'}">Planning to buy</button><button type="button" data-s="owned" aria-pressed="${d?.status==='owned'}">I own this deck</button></div>
       </div>
-      <div class="panel" style="margin:0 0 14px;background:var(--bg)">
-        <h3 style="font-size:17px;margin-bottom:10px">Add a card</h3>
-        <div class="sug-wrap"><input id="edAddName" placeholder="Search a card, then pick its printing" aria-label="Card name to add" role="combobox" aria-autocomplete="list" aria-controls="edSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px"><div id="edSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
-        <div id="edPicked" class="picked" hidden style="margin-top:10px"></div>
-        <div class="row">
-          <input id="edAddN" type="number" inputmode="numeric" min="1" max="99" value="4" aria-label="Copies" style="width:76px;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--panel);font-size:16px">
-          <select id="edAddBoard" aria-label="Add to" style="min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);font-size:16px"><option value="main">Main deck</option><option value="side">Sideboard</option></select>
-          <label style="display:flex;gap:6px;align-items:center;font-size:15px"><input type="checkbox" id="edAddFoil"> Foil</label>
-          <button class="btn" type="button" id="edAddBtn">Add</button>
-        </div>
-      </div>
       <label class="field"><span>Main deck <span class="small" id="edMainN"></span></span><textarea id="edList" spellcheck="false" placeholder="4 Ancient Den&#10;2x Arcbound Ravager&#10;Welding Jar">${esc(d?boardText(d.cards,'main')+(d.cards.some(c=>c.board==='maybe')?'\n\nMaybeboard\n'+boardText(d.cards,'maybe'):''):'')}</textarea></label>
       <label class="field"><span>Sideboard <span class="small" id="edSideN"></span></span><textarea id="edSide" spellcheck="false" style="min-height:140px" placeholder="2 Torpor Orb&#10;3x Hurkyl's Recall">${esc(d?boardText(d.cards,'side'):'')}</textarea></label>
-      <p class="meta" id="edPreview">One card per line: “4 Name”, “4x Name” or just “Name” for one copy. You can also paste a whole list into Main deck: a “Main deck” / “Sideboard” heading (or a blank line before the last 15 cards, like Magic Online exports) moves the sideboard to its own box. Set codes and *F* for foil are understood.</p>
+      <p class="meta" id="edPreview">Lists are optional: you can save the deck and add cards by searching on the next screen. One card per line: “4 Name”, “4x Name” or just “Name”. You can also paste a whole list into Main deck: a “Main deck” / “Sideboard” heading (or a blank line before the last 15 cards, like Magic Online exports) moves the sideboard to its own box. Set codes and *F* for foil are understood.</p>
       <div class="row"><button class="btn" type="submit">Save deck</button></div>
     </form>`;
   let g=game,s=d?.status||'planning';
@@ -1264,40 +1289,12 @@ function viewEditor(id){
   $('#edList').addEventListener('paste',()=>setTimeout(split,0));
   $('#edList').addEventListener('blur',split);
   $('#edList').addEventListener('input',prev);$('#edSide').addEventListener('input',prev);prev();
-  // "Add a card": picture suggestions + printing picker, appended to the chosen list
-  let addName='',addKey='';
-  const clearAdd=()=>{addName='';addKey='';showPicked($('#edPicked'),'');$('#edAddName').hidden=false};
-  makeNameSuggest($('#edAddName'),$('#edSug'),(n,k)=>{addName=n;addKey=k;$('#edAddName').value='';$('#edAddName').hidden=true;
-    showPicked($('#edPicked'),n,k,()=>{clearAdd();$('#edAddName').value=n;$('#edAddName').focus();$('#edAddName').dispatchEvent(new Event('input'))});$('#edAddN').focus();$('#edAddN').select()});
-  // Enter in the add row adds the card instead of saving the whole deck
-  for(const id of ['edAddName','edAddN'])$('#'+id).addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.defaultPrevented){e.preventDefault();$('#edAddBtn').click()}});
-  $('#edAddBtn').addEventListener('click',async()=>{
-    let name=addName;
-    const typed=$('#edAddName').value.trim();
-    if(!name&&!typed){$('#edAddName').focus();return}
-    if(!name){
-      try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:typed}));if(r.ok){const c=await r.json();name=c.name;cardInfo[nameKey(c.name)]=infoFromCard(c)}else name=''}catch{name=''}
-    }
-    if(!name){toast('Card not found on Scryfall. Check the spelling.');return}
-    const n=Math.max(1,Math.min(99,parseInt($('#edAddN').value)||1));
-    const pk=addName?addKey:'';
-    rememberPrint(name,pk);
-    const[set,cn]=pk?pk.split('/'):['',''];
-    const line=`${n} ${name}${pk?` (${set.toUpperCase()}) ${cn}`:''}${$('#edAddFoil').checked?' *F*':''}`;
-    const box=$('#edAddBoard').value==='side'?$('#edSide'):$('#edList');
-    box.value=(box.value.trim()?box.value.replace(/\s+$/,'')+'\n':'')+line;
-    prev();
-    toast(`Added ${line} to the ${$('#edAddBoard').value==='side'?'sideboard':'main deck'}`);
-    $('#edAddName').value='';$('#edAddN').value=4;$('#edAddFoil').checked=false;clearAdd();$('#edAddName').focus();
-  });
-  V.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{s=b.dataset.s;V.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
   $('#edForm').addEventListener('submit',e=>{
     e.preventDefault();
     const cards=[];
     for(const c of readAll()){const ex=cards.find(x=>x.board===c.board&&!!x.foil===!!c.foil&&norm(x.name)===norm(c.name)&&prKey(x)===prKey(c));if(ex)ex.qty+=c.qty;else cards.push(c)}
     const name=$('#edName').value.trim();
     if(!name){$('#edName').focus();return}
-    if(!cards.length){$('#edPreview').textContent='Add at least one card.';return}
     const format=$('#edFmt').value;
     store.set('cpf.lastFmt',format);
     if(d){Object.assign(d,{name,game:g,status:s,format,cards,updated:Date.now()})}
@@ -1310,6 +1307,7 @@ function viewEditor(id){
 
 let pricingRun=0;
 let deckTab='cards';
+let deckFilter={id:null,q:''};
 const cardLayout=()=>store.get('cpf.layout','visual');
 function viewDeck(id,autoPrice){
   if(id===BINDER_ID){location.hash='#binder';return}
@@ -1320,39 +1318,48 @@ function viewDeck(id,autoPrice){
   const cond=settings.cond, mix=settings.mix;
   const owned=d.status==='owned';
   V.innerHTML=`
-    <div class="dhead"><div><h2>${esc(d.name)}</h2>
-      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''} <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
-      <div class="row"><a class="btn alt" href="#decks">All decks</a><a class="btn alt" href="#edit-${esc(d.id)}">Edit</a></div></div>
+    <div class="dhead"><div style="display:flex;gap:10px;align-items:flex-start"><a class="ibtn sm" href="#decks" aria-label="All decks">‹</a><div><h2>${esc(d.name)}</h2>
+      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''} <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div></div></div>
     <div class="tabs2">
       <div class="seg" role="group" aria-label="Deck view"><button type="button" data-tab="cards" aria-pressed="${deckTab==='cards'}">Cards</button><button type="button" data-tab="prices" aria-pressed="${deckTab==='prices'}">Prices</button><button type="button" data-tab="draw" aria-pressed="${deckTab==='draw'}">Test draw</button></div>
-      <div class="seg" role="group" aria-label="Card layout" id="layoutSeg" ${deckTab==='cards'?'':'hidden'}><button type="button" data-lay="visual" aria-pressed="${cardLayout()==='visual'}">Images</button><button type="button" data-lay="list" aria-pressed="${cardLayout()==='list'}">List</button></div>
-      <label id="everyLbl" style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:42px" ${deckTab==='cards'&&cardLayout()==='visual'?'':'hidden'}><input type="checkbox" id="deckEvery" ${store.get('cpf.deckEvery',false)?'checked':''}> Show every copy</label>
+      ${optBtn('dkOpt','Options for this deck','sm')}
+    </div>
+    <div class="panel opt" id="dkOpt" ${optOpen.dkOpt?'':'hidden'}>
+      <div id="cardOpts" ${deckTab==='cards'?'':'hidden'}>
+        <h4>How cards are shown</h4>
+        <div class="opts">
+          <div class="seg" role="group" aria-label="Card layout" id="layoutSeg"><button type="button" data-lay="visual" aria-pressed="${cardLayout()==='visual'}">Images</button><button type="button" data-lay="list" aria-pressed="${cardLayout()==='list'}">List</button></div>
+          <label id="everyLbl" ${cardLayout()==='visual'?'':'hidden'}><input type="checkbox" id="deckEvery" ${store.get('cpf.deckEvery',false)?'checked':''}> Show every copy</label>
+          <label><input type="checkbox" id="deckQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit (− / + on cards)</label>
+          <label>New cards go to <select id="qaBoard" aria-label="Add to"><option value="main">Main deck</option><option value="side">Sideboard</option></select></label>
+        </div>
+      </div>
+      <div id="priceOpts" ${deckTab==='prices'?'':'hidden'}>
+        <h4>How prices are worked out</h4>
+        <div class="opts">
+          <div class="seg" role="group" aria-label="Condition"><button type="button" data-cond="nm" aria-pressed="${cond==='nm'}">Near Mint</button><button type="button" data-cond="any" aria-pressed="${cond==='any'}">Any condition</button></div>
+          ${countCards(d,'side')?`<label><input type="checkbox" id="incSide" ${settings.incSide?'checked':''}> Include sideboard (${countCards(d,'side')})</label>`:''}
+          ${owned?'':`<label><input type="checkbox" id="skipOwn" ${settings.skipOwned?'checked':''}> Skip cards I already own</label>`}
+          ${d.cards.some(c=>prKey(c))?`<div class="seg" role="group" aria-label="Printings"><button type="button" data-dp="cheapest" aria-pressed="${deckPrinting()==='cheapest'}">Cheapest printing</button><button type="button" data-dp="listed" aria-pressed="${deckPrinting()==='listed'}">Printings as listed</button></div>`:''}
+          <span class="meta">Mix from:</span>${STORES.map(s=>`<label><input type="checkbox" data-mix="${s.id}" ${mix.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
+        </div>
+      </div>
+      <h4>This deck</h4>
+      <div class="row"><a class="btn alt" href="#edit-${esc(d.id)}">Edit name, format or paste a list</a><button class="btn alt" id="statusBtn" type="button">${owned?'Mark as planning':'Mark as owned'}</button><button class="btn alt" id="copyList" type="button">Copy deck list</button><button class="btn danger" id="delBtn" type="button">Delete deck</button></div>
     </div>
     <div id="qaWrap" ${deckTab==='cards'?'':'hidden'}>
-      <div class="row" style="margin:6px 0 2px">
-        <div class="sug-wrap" style="flex:1;min-width:200px"><input id="qaName" placeholder="Add a card: search, then pick a printing" aria-label="Add a card to this deck" role="combobox" aria-autocomplete="list" aria-controls="qaSug" aria-expanded="false" autocomplete="off" enterkeyhint="done" style="width:100%;min-height:46px;border:1px solid var(--line);padding:0 12px;background:var(--panel);font-size:16px"><div id="qaSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
-        <select id="qaBoard" aria-label="Add to" style="min-height:46px;border:1px solid var(--line);padding:0 10px;background:var(--panel);font-size:16px"><option value="main">Main</option><option value="side">Sideboard</option></select>
-        <label style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:42px"><input type="checkbox" id="deckQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit</label>
-      </div>
+      <div class="sbar" style="margin-top:4px"><div class="sug-wrap"><input id="qaName" type="search" placeholder="Search this deck or add a card" aria-label="Search this deck or add a card" role="combobox" aria-autocomplete="list" aria-controls="qaSug" aria-expanded="false" autocomplete="off" enterkeyhint="search" value="${esc(deckFilter.id===d.id?deckFilter.q:'')}"><div id="qaSug" class="sug inline" role="listbox" aria-label="Cards you can add" hidden></div></div></div>
     </div>
     <div id="cardPane" ${deckTab==='cards'?'':'hidden'}></div>
     <div id="drawPane" ${deckTab==='draw'?'':'hidden'}></div>
     <div id="pricePane" ${deckTab==='prices'?'':'hidden'}>
     <div class="panel">
-      <div class="opts">
-        <div class="seg" role="group" aria-label="Condition"><button type="button" data-cond="nm" aria-pressed="${cond==='nm'}">Near Mint</button><button type="button" data-cond="any" aria-pressed="${cond==='any'}">Any condition</button></div>
-        ${countCards(d,'side')?`<label><input type="checkbox" id="incSide" ${settings.incSide?'checked':''}> Include sideboard (${countCards(d,'side')})</label>`:''}
-        ${owned?'':`<label><input type="checkbox" id="skipOwn" ${settings.skipOwned?'checked':''}> Skip cards I already own</label>`}
-        ${d.cards.some(c=>prKey(c))?`<div class="seg" role="group" aria-label="Printings"><button type="button" data-dp="cheapest" aria-pressed="${deckPrinting()==='cheapest'}">Cheapest printing</button><button type="button" data-dp="listed" aria-pressed="${deckPrinting()==='listed'}">Printings as listed</button></div>`:''}
-        <span class="meta">Mix from:</span>${STORES.map(s=>`<label><input type="checkbox" data-mix="${s.id}" ${mix.includes(s.id)?'checked':''}> ${esc(s.name)}</label>`).join('')}
-      </div>
-      <div class="row" style="margin-top:12px"><button class="btn gold" id="priceBtn" type="button">${deckPrices[d.id]?'Refresh prices':'Check prices'}</button>
-      <button class="btn alt" id="statusBtn" type="button">${owned?'Mark as planning':'Mark as owned'}</button></div>
+      <div class="row"><button class="btn gold" id="priceBtn" type="button">${deckPrices[d.id]?'Refresh prices':'Check prices'}</button><span class="meta">${cond==='nm'?'Near Mint':'Any condition'}${countCards(d,'side')&&settings.incSide?' · with sideboard':''}${!owned&&settings.skipOwned?' · skipping cards you own':''}</span></div>
       <div id="progWrap" hidden><div class="prog"><i id="progBar"></i></div><div class="meta" id="progTxt"></div></div>
     </div>
     <div id="result"></div>
     </div>
-    <div class="row" style="margin-top:28px"><button class="btn alt" id="copyList" type="button">Copy deck list</button><button class="btn danger" id="delBtn" type="button">Delete deck</button></div>`;
+`;
 
   V.querySelectorAll('[data-cond]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.cond',b.dataset.cond);delete deckPrices[d.id];viewDeck(d.id,true)}));
   V.querySelectorAll('[data-dp]').forEach(b=>b.addEventListener('click',()=>{store.set('cpf.deckPrint',b.dataset.dp);delete deckPrices[d.id];viewDeck(d.id,true)}));
@@ -1367,7 +1374,7 @@ function viewDeck(id,autoPrice){
     deckTab=b.dataset.tab;
     V.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     $('#cardPane').hidden=deckTab!=='cards';$('#pricePane').hidden=deckTab!=='prices';$('#drawPane').hidden=deckTab!=='draw';
-    if(deckTab==='draw')renderDraw(d);$('#qaWrap').hidden=deckTab!=='cards';$('#layoutSeg').hidden=deckTab!=='cards';$('#everyLbl').hidden=deckTab!=='cards'||cardLayout()!=='visual';
+    if(deckTab==='draw')renderDraw(d);$('#qaWrap').hidden=deckTab!=='cards';$('#cardOpts').hidden=deckTab!=='cards';$('#priceOpts').hidden=deckTab!=='prices';
     if(deckTab==='cards')renderCards(d);
   }));
   V.querySelectorAll('[data-lay]').forEach(b=>b.addEventListener('click',()=>{
@@ -1390,16 +1397,20 @@ function viewDeck(id,autoPrice){
     if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card);
   });
   $('#deckQE').addEventListener('change',e=>{store.set('cpf.qe',e.target.checked);renderCards(d)});
+  if(deckFilter.id!==d.id)deckFilter={id:d.id,q:''};
+  $('#qaBoard').value=store.get('cpf.qaBoard','main');
+  $('#qaBoard').addEventListener('change',e=>store.set('cpf.qaBoard',e.target.value));
+  $('#qaName').addEventListener('input',e=>{deckFilter={id:d.id,q:e.target.value};renderCards(d)});
   makeNameSuggest($('#qaName'),$('#qaSug'),(n,k)=>{
+    deckFilter={id:d.id,q:n};$('#qaName').value=n;
     const board=$('#qaBoard').value;
     const[set,cn]=k?k.split('/'):['',''];rememberPrint(n,k);
     const q=deckAdd(d.id,n,1,{set,cn},board);
-    $('#qaName').value='';$('#qaName').focus();
     const o=ownedIndex(d.id).get(nameKey(n));
     toast(`${n} × ${q} in ${board==='side'?'sideboard':'main deck'}${o&&d.status!=='owned'?` · you own ${o.qty}`:''}`);
     renderCards(d);headMeta();
     loadCardInfo([n]).then(()=>{if($('#cardPane')&&location.hash==='#deck-'+d.id)renderCards(d)});
-  });
+  },{passive:true,max:4,label:'Add to this deck'});
   renderCards(d);
   if(deckTab==='draw')renderDraw(d);
   $('#drawPane').addEventListener('click',e=>{
@@ -1476,7 +1487,9 @@ function renderCards(d){
   const ORDER=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other','Not found','Loading'];
   // main deck split by card type; sideboard and maybeboard each one group
   const groups=[];
-  const main=d.cards.filter(c=>c.board==='main');
+  const fq=deckFilter.id===d.id?norm(deckFilter.q):'';
+  const src=fq?d.cards.filter(c=>norm(c.name).includes(fq)||norm(cardInfo[nameKey(c.name)]?.type||'').includes(fq)):d.cards;
+  const main=src.filter(c=>c.board==='main');
   const byType=new Map();
   for(const c of main){
     const ci=cardInfo[nameKey(c.name)];
@@ -1484,13 +1497,13 @@ function renderCards(d){
     if(!byType.has(g))byType.set(g,[]);byType.get(g).push(c);
   }
   for(const g of ORDER)if(byType.has(g))groups.push({head:HEAD[g],cards:byType.get(g)});
-  for(const[b,label]of[['side','Sideboard'],['maybe','Maybeboard']]){const cs=d.cards.filter(c=>c.board===b);if(cs.length)groups.push({head:label,cards:cs})}
+  for(const[b,label]of[['side','Sideboard'],['maybe','Maybeboard']]){const cs=src.filter(c=>c.board===b);if(cs.length)groups.push({head:label,cards:cs})}
   for(const g of groups)g.cards.sort((x,y)=>((cardInfo[nameKey(x.name)]?.cmc??99)-(cardInfo[nameKey(y.name)]?.cmc??99))||x.name.localeCompare(y.name));
-  if(!groups.length){pane.innerHTML='<p class="meta">This deck has no cards yet. Tap Edit to add some.</p>';return}
+  if(!groups.length){pane.innerHTML=fq?`<div class="empty">No cards in this deck match “${esc(deckFilter.q)}”. Pick a suggestion above to add it.</div>`:'<div class="empty">This deck is empty. Type a card name above to add cards.</div>';return}
   const n=cs=>cs.reduce((s,c)=>s+c.qty,0);
   const bad=illegalCards(d);
   const legal=bad.length?`<div class="panel" style="background:light-dark(#fde8eb,#3a1218);border-color:transparent;margin-top:12px"><b>${bad.length} card${bad.length>1?'s':''} can't be played in ${esc(FNAME[d.format])}:</b> ${bad.map(b=>`${esc(b.name)} (${b.why})`).join(', ')}</div>`:'';
-  const intro=legal+`<p class="meta" style="margin:12px 0 0">${countCards(d,'main')} cards in the main deck${countCards(d,'side')?` · ${countCards(d,'side')} in the sideboard`:''}. Tap a card to change its printing, foil, copies or where it sits, or to see its prices.</p>`;
+  const intro=legal;
   if(lay==='visual'){
     pane.innerHTML=intro+`<div class="vcols">${groups.map(g=>`<section class="vcol"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="vstack">${g.cards.map(c=>{
       const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));
@@ -1791,7 +1804,7 @@ document.addEventListener('click',e=>{for(const el of document.querySelectorAll(
 const printLabel=p=>p?`${p.setName} (${String(p.set).toUpperCase()}) #${p.cn}`:'Any printing (cheapest)';
 const printPrice=p=>{const u=p?.p&&(p.p.usd||p.p.usd_foil||p.p.usd_etched);return u?fmt(toCad(+u,'usd')):''};
 const printSub=p=>p?[(p.released||'').slice(0,4),printPrice(p)].filter(Boolean).join(' · '):'Valued at its cheapest version';
-function makeNameSuggest(input,box,onPick){
+function makeNameSuggest(input,box,onPick,opts={}){
   let t,names=[],prints=null,cur='',active=-1,seq=0;
   const hide=()=>{box.hidden=true;input.setAttribute('aria-expanded','false');active=-1};
   const rows=()=>[...box.querySelectorAll('button[data-n],button[data-k]')];
@@ -1800,7 +1813,7 @@ function makeNameSuggest(input,box,onPick){
       box.innerHTML=`<button type="button" class="sug-head" data-back>‹ ${esc(cur)} · ${prints==='loading'?'loading printings…':prints.length+' printings · pick one'}</button>`+
         (prints==='loading'?'':[null,...prints].map(p=>`<button type="button" role="option" data-k="${esc(p?p.set+'/'+p.cn:'')}">${(p?.sm||(!p&&cardInfo[nameKey(cur)]?.sm))?`<img loading="lazy" src="${url(p?p.sm:cardInfo[nameKey(cur)].sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(printLabel(p))}</b><br><span class="meta">${esc(printSub(p))}</span></span></button>`).join(''));
     }else{
-      box.innerHTML=names.map(n=>{const ci=cardInfo[nameKey(n)]||{};return`<button type="button" role="option" data-n="${esc(n)}">${ci.sm?`<img src="${url(ci.sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(n)}</b><br><span class="meta">${esc(ci.type||'')}</span></span></button>`}).join('');
+      box.innerHTML=(opts.label&&names.length?`<div class="sug-label">${esc(opts.label)}</div>`:'')+names.map(n=>{const ci=cardInfo[nameKey(n)]||{};return`<button type="button" role="option" data-n="${esc(n)}">${ci.sm?`<img src="${url(ci.sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(n)}</b><br><span class="meta">${esc(ci.type||'')}</span></span></button>`}).join('');
     }
     const any=prints||names.length;
     box.hidden=!any;input.setAttribute('aria-expanded',String(!!any));
@@ -1820,10 +1833,10 @@ function makeNameSuggest(input,box,onPick){
       try{
         const r=await scryFetch('https://api.scryfall.com/cards/autocomplete?'+new URLSearchParams({q}));
         const d=await r.json();if(my!==seq||prints)return;
-        names=(d.data||[]).slice(0,8);active=-1;
+        names=(d.data||[]).slice(0,opts.max||8);active=-1;
         // a full, exact name goes straight to its printings
         const exact=names.find(n=>norm(n)===norm(q));
-        if(exact&&document.activeElement===input){showPrints(exact);return}
+        if(exact&&!opts.passive&&document.activeElement===input){showPrints(exact);return}
         render();
         const need=names.filter(n=>!cardInfo[nameKey(n)]?.sm);
         if(need.length){
@@ -1847,7 +1860,7 @@ function makeNameSuggest(input,box,onPick){
   input.addEventListener('keydown',e=>{
     if(box.hidden)return;const rs=rows();if(!rs.length)return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+rs.length)%rs.length;rs.forEach((r,i)=>r.setAttribute('aria-selected',String(i===active)));rs[active].scrollIntoView({block:'nearest'})}
-    else if(e.key==='Enter'){e.preventDefault();act(rs[active>=0?active:0])}
+    else if(e.key==='Enter'){if(opts.passive&&active<0)return;e.preventDefault();act(rs[active>=0?active:0])}
     else if(e.key==='Escape'){prints=null;hide()}
   });
   input.addEventListener('blur',()=>setTimeout(hide,180));
@@ -1867,87 +1880,66 @@ function rememberPrint(name,key){
   const p=(printsList.get(nameKey(name))||[]).find(x=>x.set+'/'+x.cn===key);
   if(p){printInfo[key]=p;savePrints()}
 }
+let binValOpen=false;
 function viewBinder(){
   B.innerHTML=`
-    <div class="dhead"><div><h2>Binder</h2><div class="bsum" id="bsum"></div></div></div>
-    <form class="panel" id="binAdd" autocomplete="off">
-      <h3>Add cards</h3>
-      <div>
-        <div>
-          <div class="sug-wrap"><input id="binName" placeholder="Search a card, then pick its printing" aria-label="Card name" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="binSug" aria-expanded="false" autocomplete="off" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px"><div id="binSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
-          <div class="dgrid" style="margin-top:10px">
-            <div id="binPicked" class="picked" style="grid-column:1/-1" hidden></div>
-            <label class="field">Condition<select id="binCond">${condOptions('NM')}</select></label>
-            <label class="field">Language<select id="binLang">${langOptions('en')}</select></label>
-          </div>
-        </div>
+    <div class="dhead"><div><h2>Binder</h2><div class="meta" id="bsum" style="margin-top:4px"></div></div><button type="button" class="vchip" id="valChip" aria-controls="binValue" aria-expanded="${binValOpen}">Value</button></div>
+    <div class="sbar"><div class="sug-wrap"><input id="binQ" type="search" placeholder="Search your binder or add a card" aria-label="Search your binder or add a card" role="combobox" aria-autocomplete="list" aria-controls="binSug" aria-expanded="false" autocomplete="off" enterkeyhint="search" value="${esc(binFilter)}"><div id="binSug" class="sug inline" role="listbox" aria-label="Cards you can add" hidden></div></div>${optBtn('binOpt')}</div>
+    <div class="panel opt" id="binOpt" ${optOpen.binOpt?'':'hidden'}>
+      <h4>How cards are shown</h4>
+      <div class="opts">
+        <label>Sort <select id="binSort" aria-label="Sort">${[['recent','Recently added'],['name','Name'],['type','Card type'],['mv','Mana value'],['value','Value (highest first)']].map(([v,l])=>`<option value="${v}" ${store.get('cpf.binSort','recent')===v?'selected':''}>${l}</option>`).join('')}</select></label>
+        <label><input type="checkbox" id="binEvery" ${store.get('cpf.binEvery',false)?'checked':''}> Show every copy</label>
+        <label><input type="checkbox" id="binQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit (− / + on cards)</label>
+        <label><input type="checkbox" id="binDecks" ${store.get('cpf.binDecks',false)?'checked':''}> Include cards in owned decks</label>
       </div>
-      <div class="addrow" style="margin-top:4px">
-        <input id="binN" type="number" inputmode="numeric" min="1" max="999" value="1" aria-label="Copies">
-        <label class="chk"><input type="checkbox" id="binFoil"> Foil</label>
-        <button class="btn" type="submit">Add</button>
+      <h4>New cards are added as</h4>
+      <div class="opts">
+        <select id="binCond" aria-label="Condition">${condOptions(store.get('cpf.addCond','NM'))}</select>
+        <select id="binLang" aria-label="Language">${langOptions(store.get('cpf.addLang','en'))}</select>
+        <label><input type="checkbox" id="binFoil"> Foil</label>
       </div>
-      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:36px">Paste a list instead</summary>
-        <label class="field" style="margin-top:8px">One card per line, like a deck list: “4 Name”, “4x Name” or “Name”. Add “(SET) number” to record the printing, as Arena and Moxfield exports do.<textarea id="binList" spellcheck="false" placeholder="4 Lightning Bolt (2X2) 117&#10;2x Thoughtseize&#10;Sol Ring *F*"></textarea></label>
-        <div class="dgrid"><label class="field">Condition for these<select id="binListCond">${condOptions('NM')}</select></label><label class="field">Language for these<select id="binListLang">${langOptions('en')}</select></label></div>
+      <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600;min-height:36px">Paste a list of cards</summary>
+        <label class="field" style="margin-top:8px">One card per line: “4 Name”, “4x Name” or “Name”. Add “(SET) number” to record the printing.<textarea id="binList" spellcheck="false" placeholder="4 Lightning Bolt (2X2) 117&#10;2x Thoughtseize&#10;Sol Ring *F*"></textarea></label>
         <button class="btn alt" type="button" id="binListAdd">Add all to binder</button>
       </details>
-      <p class="meta" style="margin:10px 0 0">Cards in decks you mark as owned already count as yours, so only add cards that aren't in those decks. Tap a card in your binder to change its printing, condition, language or count.</p>
-    </form>
-    <div class="panel" id="binValue"></div>
-    <div class="bctl">
-      <input type="search" id="binQ" placeholder="Filter your binder" value="${esc(binFilter)}" aria-label="Filter binder">
-      <select id="binSort" aria-label="Sort">
-        ${[['recent','Recently added'],['name','Name'],['type','Card type'],['mv','Mana value'],['value','Value (highest first)']].map(([v,l])=>`<option value="${v}" ${store.get('cpf.binSort','recent')===v?'selected':''}>${l}</option>`).join('')}
-      </select>
-      <label><input type="checkbox" id="binEvery" ${store.get('cpf.binEvery',false)?'checked':''}> Show every copy</label>
-      <label><input type="checkbox" id="binQE" ${store.get('cpf.qe',false)?'checked':''}> Quick edit</label>
-      <label><input type="checkbox" id="binDecks" ${store.get('cpf.binDecks',false)?'checked':''}> Include cards in owned decks</label>
     </div>
+    <div class="panel" id="binValue" hidden></div>
     <div id="binGrid"></div>`;
   hydrateBinPrices();
   renderBinderValue();
   renderBinderGrid();
   const all=binderEntries(true);
   Promise.all([loadCardInfo(all.map(e=>e.name)),loadPrints(all)]).then(()=>{if(location.hash==='#binder'){hydrateBinPrices();renderBinderGrid();renderBinderValue()}});
+  $('#valChip').addEventListener('click',()=>{
+    binValOpen=!binValOpen;
+    if(binValOpen&&!valueTotals().priced&&!binValBusy&&binderEntries(store.get('cpf.binDecks',false)).length)calcBinderValue(false);
+    renderBinderValue();
+  });
   $('#binValue').addEventListener('click',e=>{
     if(e.target.closest('#valBtn'))calcBinderValue(!!e.target.closest('#valBtn').dataset.refresh);
     const en=e.target.closest('[data-entry]');if(en){openEntry(+en.dataset.entry);return}
     const li=e.target.closest('[data-card]');if(li)openDeckCard(li.dataset.card);
   });
   $('#binValue').addEventListener('change',e=>{if(e.target.id==='valSrc'){store.set('cpf.valSrc',e.target.value);renderBinderValue();renderBinderGrid()}});
-
-  // one search box: card name, then its printings, in the same list
-  let resolved='',pickedKey='';
-  const resolveName=async()=>{
-    const q=$('#binName').value.trim();if(q.length<2)return'';
-    try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:q}));if(!r.ok)return'';const c=await r.json();
-      cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c);store.set('cpf.ci',cardInfo);return c.name}catch{return''}
-  };
-  const clearPick=()=>{resolved='';pickedKey='';showPicked($('#binPicked'),'');$('#binName').hidden=false};
-  makeNameSuggest($('#binName'),$('#binSug'),(n,k)=>{resolved=n;pickedKey=k;$('#binName').value='';$('#binName').hidden=true;
-    showPicked($('#binPicked'),n,k,()=>{clearPick();$('#binName').value=n;$('#binName').focus();$('#binName').dispatchEvent(new Event('input'))});$('#binN').focus()});
-  $('#binAdd').addEventListener('submit',async e=>{
-    e.preventDefault();
-    if(!resolved&&!$('#binName').value.trim()){$('#binName').focus();return}
-    const exact=resolved||await resolveName();
-    if(!exact){toast('Card not found on Scryfall. Check the spelling.');return}
-    const n=Math.max(1,Math.min(999,parseInt($('#binN').value)||1)),foil=$('#binFoil').checked;
-    const pk=pickedKey;
-    const[set,cn]=pk?pk.split('/'):['',''];
-    rememberPrint(exact,pk);
-    const det={set,cn,cond:$('#binCond').value,lang:$('#binLang').value};
-    binderAdd(exact,n,foil,true,det);
-    const tag=detailTag(makeEntry(exact,n,foil,det));
-    toast(`Added ${n} × ${exact}${tag?' ('+tag+')':''}${foil?' foil':''}`);
-    $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;clearPick();$('#binName').focus();
+  $('#binCond').addEventListener('change',e=>store.set('cpf.addCond',e.target.value));
+  $('#binLang').addEventListener('change',e=>store.set('cpf.addLang',e.target.value));
+  // one bar: it filters the binder as you type, and offers cards (then printings) to add
+  makeNameSuggest($('#binQ'),$('#binSug'),(n,k)=>{
+    const[set,cn]=k?k.split('/'):['',''];rememberPrint(n,k);
+    const det={set,cn,cond:$('#binCond').value,lang:$('#binLang').value},foil=$('#binFoil').checked;
+    binderAdd(n,1,foil,true,det);
+    const tag=detailTag(makeEntry(n,1,foil,det));
+    toast(`Added ${n}${tag?' ('+tag+')':''}${foil?' foil':''} · tap it to change count or details`);
+    binFilter=n;$('#binQ').value=n;
     renderBinderGrid();
+    loadCardInfo([n]).then(()=>{if(location.hash==='#binder')renderBinderGrid()});
     if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
-  });
+  },{passive:true,max:4,label:'Add to your binder'});
   $('#binListAdd').addEventListener('click',()=>{
     const cards=parseList($('#binList').value,'mtg');
     if(!cards.length){toast('Paste at least one card');return}
-    const cond=$('#binListCond').value,lang=$('#binListLang').value;
+    const cond=$('#binCond').value,lang=$('#binLang').value;
     for(const c of cards)binderAdd(c.name,c.qty,c.foil,false,{set:c.set,cn:c.cn,cond,lang});
     saveDecks();
     const n=cards.reduce((s,c)=>s+c.qty,0);
@@ -2162,8 +2154,10 @@ function renderBinderValue(){
   const withDecks=store.get('cpf.binDecks',false);
   const V2=valueTotals(),src=valSrc();
   const scope=withDecks?'binder and owned decks':'binder';
-  if(!V2.copies){box.hidden=true;return}
-  box.hidden=false;
+  const chip=$('#valChip');
+  if(chip){const last=store.get('cpf.binVal',null),v=V2.priced?V2.totals[src]:last?.totals?.[src];chip.textContent=v!=null&&V2.copies?fmt(v):'Value';chip.setAttribute('aria-expanded',String(binValOpen));chip.hidden=!V2.copies}
+  box.hidden=!binValOpen||!V2.copies;
+  if(!V2.copies)return;
   const btn=(label,refresh)=>`<button class="btn gold" type="button" id="valBtn" ${refresh?'data-refresh="1"':''} ${binValBusy?'disabled':''}>${label}</button>`;
   if(!V2.priced){
     const last=store.get('cpf.binVal',null);
@@ -2200,7 +2194,7 @@ function renderBinderGrid(){
   let list=binderEntries(withDecks);
   const loose=binderCards(),looseN=loose.reduce((s,c)=>s+c.qty,0);
   const deckN=binderEntries(true).filter(e=>e.from).reduce((s,e)=>s+e.qty,0);
-  $('#bsum').innerHTML=`<div><b>${looseN}</b><span class="meta">cards in binder</span></div><div><b>${new Set(loose.map(c=>nameKey(c.name))).size}</b><span class="meta">different cards</span></div>${deckN?`<div><b>${deckN}</b><span class="meta">in owned decks</span></div>`:''}`;
+  $('#bsum').textContent=`${looseN} card${looseN===1?'':'s'} · ${new Set(loose.map(c=>nameKey(c.name))).size} different${deckN?` · ${deckN} more in owned decks`:''}`;
   const f=norm(binFilter);
   if(f)list=list.filter(e=>norm(e.name).includes(f)||norm(cardInfo[nameKey(e.name)]?.type||'').includes(f));
   const ci=e=>cardInfo[nameKey(e.name)]||{};
@@ -2212,7 +2206,7 @@ function renderBinderGrid(){
   else list.sort((a,b)=>((ci(a).cmc??99)-(ci(b).cmc??99))||byName(a,b));
   if(!list.length){
     grid.innerHTML=binFilter?`<div class="empty">No cards in your binder match “${esc(binFilter)}”.</div>`
-      :`<div class="panel"><h3>Your binder is empty</h3><p>Add the cards you own that aren't in a deck: type a name above, paste a list, or tap any card in Search and press +. They'll count as owned everywhere in the app, so deck pricing can skip them and Search warns you before you buy duplicates.</p></div>`;
+      :`<div class="panel"><h3>Your binder is empty</h3><p>Type a card name in the bar above and pick its printing to add it. You can also paste a list from the options button, or add from Search. They'll count as owned everywhere in the app, so deck pricing can skip them and Search warns you before you buy duplicates.</p></div>`;
     return;
   }
   const MAX=1500;let shown=0,html='';
