@@ -1097,7 +1097,7 @@ function viewDeck(id,autoPrice){
     if(a){const one=a.dataset.draw==='one';if(!one)newHand(d);else if(draw.n<drawLimit())draw.n++;renderDraw(d);
       if(one){const t=[...$('#drawPane').querySelectorAll('.vcard')].pop();t?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
       return}
-    const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card);
+    const b=e.target.closest('[data-card]');if(b){if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card)}
   });
   Promise.all([loadCardInfo(d.cards.map(c=>c.name)),loadPrints(d.cards)]).then(([changed])=>{if($('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
   $('#statusBtn').addEventListener('click',()=>{d.status=owned?'planning':'owned';d.updated=Date.now();saveDecks();toast(d.status==='owned'?'Marked as owned. These cards now count as yours.':'Marked as planning');viewDeck(d.id)});
@@ -1121,21 +1121,23 @@ function shuffle(a){
   for(let i=a.length-1;i>0;i--){const j=r[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}
   return a;
 }
+// the library keeps each copy's printing and foil, so drawn cards show the version in the deck
+const mainSig=d=>JSON.stringify(d.cards.filter(c=>c.board==='main').map(c=>[c.name,c.qty,prKey(c),!!c.foil]));
 function newHand(d){
   const lib=[];
-  for(const c of d.cards)if(c.board==='main')for(let k=0;k<c.qty;k++)lib.push(c.name);
-  draw={id:d.id,lib:shuffle(lib),n:Math.min(HAND,lib.length),hands:(draw.id===d.id?draw.hands:0)+1};
+  d.cards.forEach((c,di)=>{if(c.board==='main')for(let k=0;k<c.qty;k++)lib.push({name:c.name,set:c.set,cn:c.cn,foil:!!c.foil,di})});
+  draw={id:d.id,sig:mainSig(d),lib:shuffle(lib),n:Math.min(HAND,lib.length),hands:(draw.id===d.id?draw.hands:0)+1};
 }
 function renderDraw(d){
   const pane=$('#drawPane');if(!pane)return;
   const size=countCards(d,'main');
   if(size<1){pane.innerHTML='<p class="meta" style="margin-top:12px">Add cards to the main deck to test draws.</p>';return}
-  if(draw.id!==d.id||draw.lib.length!==size)newHand(d);
+  if(draw.id!==d.id||draw.sig!==mainSig(d))newHand(d);
   const shown=draw.lib.slice(0,draw.n);
   const hand=shown.slice(0,HAND),extra=shown.slice(HAND);
-  const isLand=n=>typeOf(cardInfo[nameKey(n)]?.type)==='Land';
+  const isLand=x=>typeOf(cardInfo[nameKey(x.name)]?.type)==='Land';
   const lands=hand.filter(isLand).length;
-  const tile=(n,label)=>{const ci=cardInfo[nameKey(n)];return`<button class="vcard" type="button" data-card="${esc(n)}" aria-label="${esc(label+': '+n)}">${ci?.img?`<img src="${url(ci.img)}" alt="">`:`<div class="ph">${esc(n)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span></span></button>`};
+  const tile=(x,label)=>{const img=printInfo[prKey(x)]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
   const atMax=draw.n>=drawLimit();
   pane.innerHTML=`
     <div class="panel" style="margin-top:12px">
