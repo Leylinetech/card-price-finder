@@ -363,6 +363,10 @@ input[type=checkbox]{cursor:pointer}
 .binrow{border-radius:14px}.binrow button{border-radius:12px;transition:transform .15s var(--ease)}
 .sug,.pp-list{border-radius:16px;box-shadow:var(--sh2);animation:pop .22s var(--ease)}
 .err{border-radius:14px}
+#binValue{padding-bottom:10px}
+#valMore>summary::after{content:"▾";margin-left:auto;transition:transform .3s var(--ease)}
+#valMore[open]>summary::after{transform:rotate(180deg)}
+#valMore>summary{list-style:none}#valMore>summary::-webkit-details-marker{display:none}
 details#settings>summary{list-style:none}
 details#settings>summary::-webkit-details-marker{display:none}
 details#settings>summary::after{content:"▾";float:right;transition:transform .3s var(--ease)}
@@ -2101,14 +2105,18 @@ function renderBinderValue(){
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><h3 style="margin:0">Collection value</h3>
         <div style="font-family:Outfit,Inter,sans-serif;font-size:clamp(30px,8vw,40px);font-weight:800;line-height:1.1;margin-top:6px;letter-spacing:-.02em" data-money="${V2.totals[src]}">${fmt(V2.totals[src])}</div>
-        <div class="meta">${esc(scope)} · ${V2.copies} cards${V2.missing[src]?` · ${V2.missing[src]} without a price here`:''}</div></div>
-      <label class="field" style="margin:0;min-width:200px">Value at<select id="valSrc">${VAL_SRC.map(([id,l])=>`<option value="${id}" ${id===src?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+        <div class="meta">${esc(scope)} · ${V2.copies} cards${V2.missing[src]?` · ${V2.missing[src]} without a price here`:''} · at ${esc(Object.fromEntries(VAL_SRC)[src])}</div></div>
     </div>
+    <div id="valProg"></div>
+    <details id="valMore" ${store.get('cpf.valOpen',false)?'open':''} style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center;gap:6px;color:var(--mute)">Stores and most valuable cards</summary>
+    <label class="field" style="margin:10px 0 0;max-width:320px">Value at<select id="valSrc">${VAL_SRC.map(([id,l])=>`<option value="${id}" ${id===src?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     <div class="sum" style="margin-top:14px">${VAL_SRC.map(([id,l])=>`<div class="srow ${id===src?'best':''}"><div class="nm">${esc(l)}</div><div class="bar2"><i style="width:${V2.totals[id]?Math.max(2,V2.totals[id]/max*100):0}%"></i></div><b>${V2.totals[id]?fmt(V2.totals[id]):'—'}</b>
       <div class="miss">${(id==='401'||id==='f2f')&&relayOff?'Needs the price relay (Decks → Settings)':V2.missing[id]?`${V2.missing[id]} card${V2.missing[id]>1?'s':''} not priced or out of stock`:'Every card priced'}</div></div>`).join('')}</div>
     ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};const im=printInfo[prKey(e)]?.sm||c.sm;return`<li ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`}>${im?`<img src="${url(im)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${detailTag(e)?' · '+esc(detailTag(e)):''}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
-    <div class="row" style="margin-top:14px">${btn(binValBusy?'Calculating…':'Refresh prices',true)}</div><div id="valProg"></div>
-    <p class="meta" style="margin:10px 0 0">Each card is valued as you recorded it: its printing (or the cheapest printing if you didn't pick one), foil, condition and language. Stores use their own price for that condition; TCGplayer and Cardmarket are adjusted by your condition discounts (Decks → Settings) and are mostly English prices. These are what cards sell for, not what a store would pay you.</p>`;
+    <div class="row" style="margin-top:14px">${btn(binValBusy?'Calculating…':'Refresh prices',true)}</div>
+    <p class="meta" style="margin:10px 0 0">Each card is valued as you recorded it: its printing (or the cheapest printing if you didn't pick one), foil, condition and language. Stores use their own price for that condition; TCGplayer and Cardmarket are adjusted by your condition discounts (Decks → Settings) and are mostly English prices. These are what cards sell for, not what a store would pay you.</p>
+    </details>`;
+  $('#valMore').ontoggle=e=>store.set('cpf.valOpen',e.target.open);
   if(box.dataset.v!==String(V2.totals[src])){box.dataset.v=String(V2.totals[src]);countUp(box)}
 }
 
