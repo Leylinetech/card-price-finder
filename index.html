@@ -768,6 +768,21 @@ function ownedPrints(){
   for(const d of [deckById(BINDER_ID),...realDecks().filter(x=>x.status==='owned')])for(const c of d?.cards||[]){const k=prKey(c);if(k&&!m.has(nameKey(c.name)))m.set(nameKey(c.name),k)}
   return m;
 }
+/* The printing a card shows, everywhere in the app:
+   1) the printing chosen on that card, 2) the printing chosen for the same card elsewhere in the same deck,
+   3) the printing of a copy you own (binder first, then owned decks), 4) otherwise the default picture. */
+function printFor(){
+  const owned=ownedPrints(),per=new Map();
+  return(c,deck)=>{
+    const k=prKey(c);if(k)return k;
+    const nk=nameKey(c.name);
+    if(deck){let m=per.get(deck);if(!m){m=new Map();for(const x of deck.cards){const pk=prKey(x);if(pk&&!m.has(nameKey(x.name)))m.set(nameKey(x.name),pk)}per.set(deck,m)}
+      if(m.has(nk))return m.get(nk)}
+    return owned.get(nk)||'';
+  };
+}
+/* every printing the collection refers to, so each screen can load the pictures it needs */
+const allPrintRefs=()=>decks.flatMap(d=>d.cards.filter(c=>prKey(c)));
 /* Merge entries that became identical after an edit. */
 function mergeDupes(d){
   const out=[];
@@ -1205,9 +1220,9 @@ function viewDeckList(){
     </div>
     ${realDecks().length?`<div class="decklist">${realDecks().filter(d=>!deckQ||norm(d.name).includes(norm(deckQ))||norm(FNAME[d.format]||'').includes(norm(deckQ))).filter(d=>{const cur=store.get('cpf.deckFmt','');return!cur||(cur==='none'?!d.format:d.format===cur)}).sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
       const t=deckTotals[d.id];
-      const fanOp=ownedPrints();
+      const fanPf=printFor();
       const fan=d.cards.filter(c=>c.board==='main').map(c=>({c,ci:cardInfo[nameKey(c.name)]})).filter(x=>x.ci&&!x.ci.missing&&(x.ci.sm)).sort((a,b)=>(typeOf(a.ci.type)==='Land')-(typeOf(b.ci.type)==='Land')||(b.ci.cmc||0)-(a.ci.cmc||0)).slice(0,3);
-      return`<a class="dcard" href="#deck-${esc(d.id)}">${fan.length?`<span class="fan" aria-hidden="true">${fan.map(x=>`<img loading="lazy" src="${url(printInfo[prKey(x.c)||fanOp.get(nameKey(x.c.name))]?.sm||x.ci.sm)}" alt="">`).join('')}</span>`:''}
+      return`<a class="dcard" href="#deck-${esc(d.id)}">${fan.length?`<span class="fan" aria-hidden="true">${fan.map(x=>`<img loading="lazy" src="${url(printInfo[fanPf(x.c,d)]?.sm||x.ci.sm)}" alt="">`).join('')}</span>`:''}
         <h3>${esc(d.name)}</h3>
         <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''}</div>
         <div class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</div>
@@ -1219,6 +1234,7 @@ function viewDeckList(){
   const dq=$('#deckQ');
   if(dq)dq.addEventListener('input',()=>{deckQ=dq.value;viewDeckList();const el=$('#deckQ');el.focus();el.setSelectionRange(el.value.length,el.value.length)});
   $('#openSettings').addEventListener('click',()=>{const st=$('#settings');st.open=true;st.scrollIntoView({behavior:calm()?'auto':'smooth',block:'start'})});
+  {const refs=allPrintRefs(),miss=refs.some(e=>!printInfo[prKey(e)]);if(miss)loadPrints(refs).then(()=>{if(location.hash==='#decks')viewDeckList()})}
   // card art for the deck tiles (first 300 different cards), then redraw once
   loadCardInfo([...new Set(realDecks().flatMap(d=>d.cards.filter(c=>c.board==='main').map(c=>c.name)))].slice(0,300)).then(ch=>{if(ch&&location.hash==='#decks')viewDeckList()});
 }
@@ -1420,7 +1436,7 @@ function viewDeck(id,autoPrice){
       return}
     const b=e.target.closest('[data-card]');if(b){if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card)}
   });
-  Promise.all([loadCardInfo(d.cards.map(c=>c.name)),loadPrints([...d.cards,...binderEntries(true)])]).then(([changed])=>{if($('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
+  Promise.all([loadCardInfo(d.cards.map(c=>c.name)),loadPrints(allPrintRefs())]).then(([changed])=>{if($('#cardPane')&&location.hash==='#deck-'+d.id){renderCards(d);if(deckTab==='draw')renderDraw(d)}});
   $('#statusBtn').addEventListener('click',()=>{d.status=owned?'planning':'owned';d.updated=Date.now();saveDecks();toast(d.status==='owned'?'Marked as owned. These cards now count as yours.':'Marked as planning');viewDeck(d.id)});
   $('#copyList').addEventListener('click',()=>copy(listText(d)));
   const del=$('#delBtn');
@@ -1459,7 +1475,8 @@ function renderDraw(d){
   const isLand=x=>typeOf(cardInfo[nameKey(x.name)]?.type)==='Land';
   const lands=hand.filter(isLand).length;
   const op=ownedPrints();
-  const tile=(x,label,idx)=>{const img=printInfo[prKey(x)||op.get(nameKey(x.name))]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard${idx>=draw.anim?' deal':''}" style="--i:${Math.max(0,idx-draw.anim)}" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
+  const pf=printFor();
+  const tile=(x,label,idx)=>{const img=printInfo[pf(x,d)]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard${idx>=draw.anim?' deal':''}" style="--i:${Math.max(0,idx-draw.anim)}" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
   const atMax=draw.n>=drawLimit();
   pane.innerHTML=`
     <div class="panel" style="margin-top:12px">
@@ -1479,7 +1496,7 @@ function renderCards(d){
   const own=d.status==='owned'?new Map():ownedIndex(d.id);
   const lay=cardLayout();
   const every=store.get('cpf.deckEvery',false);
-  const op=ownedPrints(),pOf=c=>printInfo[prKey(c)||op.get(nameKey(c.name))];
+  const pf=printFor(),pOf=c=>printInfo[pf(c,d)];
   const qe=store.get('cpf.qe',false)?'<span class="qe"><span data-qe="-1" role="button" aria-label="Remove one">−</span><span data-qe="1" role="button" aria-label="Add one">+</span></span>':'';
   const prices=deckPrices[d.id];
   const cheapest=c=>{const p=prices?.[norm(c.name)+'|'+(c.foil?1:0)];if(!p)return null;const v=Object.values(p).map(x=>x?.cad).filter(x=>x!=null);return v.length?Math.min(...v):null};
@@ -1722,7 +1739,8 @@ async function viewMeta(fmt){
   // card list for a meta deck: grouped like a deck, with what you already own marked
   const renderList=(el,l)=>{
     const used=new Map();
-    const row=c=>{const k=nameKey(c.name),ci=cardInfo[k]||{},o=own.get(k);let have=0;
+    const mop=ownedPrints();
+    const row=c=>{const k=nameKey(c.name),ci0=cardInfo[k]||{},ci={...ci0,sm:printInfo[mop.get(k)]?.sm||ci0.sm},o=own.get(k);let have=0;
       if(o){const left=o.qty-(used.get(k)||0);have=Math.max(0,Math.min(left,c.qty));used.set(k,(used.get(k)||0)+have)}
       return`<button class="lrow" type="button" data-card="${esc(c.name)}"><span class="qq">${c.qty}</span>${ci.sm?`<img loading="lazy" src="${url(ci.sm)}" alt="">`:'<span class="ph"></span>'}<span><span class="nm2">${esc(c.name)}</span><br><span class="ty">${esc(ci.type||'')}</span></span><span class="pr">${have?`<span class="status owned">Own ${have}${have<c.qty?' of '+c.qty:''}</span>`:''}</span></button>`};
     const HEAD={Creature:'Creatures',Planeswalker:'Planeswalkers',Battle:'Battles',Instant:'Instants',Sorcery:'Sorceries',Artifact:'Artifacts',Enchantment:'Enchantments',Land:'Lands',Other:'Other'};
@@ -1910,7 +1928,7 @@ function viewBinder(){
   renderBinderValue();
   renderBinderGrid();
   const all=binderEntries(true);
-  Promise.all([loadCardInfo(all.map(e=>e.name)),loadPrints(all)]).then(()=>{if(location.hash==='#binder'){hydrateBinPrices();renderBinderGrid();renderBinderValue()}});
+  Promise.all([loadCardInfo(all.map(e=>e.name)),loadPrints(allPrintRefs())]).then(()=>{if(location.hash==='#binder'){hydrateBinPrices();renderBinderGrid();renderBinderValue()}});
   $('#valChip').addEventListener('click',()=>{
     binValOpen=!binValOpen;
     if(binValOpen&&!valueTotals().priced&&!binValBusy&&binderEntries(store.get('cpf.binDecks',false)).length)calcBinderValue(false);
@@ -1989,7 +2007,7 @@ function openCardEditor(deck,i,keepNav,anim){
     const at=refs.findIndex(r=>r.card===c);
     edNav={order:at>=0?refs:[{deck,card:c}],pos:Math.max(0,at)};
   }
-  const pi=printInfo[prKey(c)],ci=cardInfo[nameKey(c.name)]||{};
+  const effKey=printFor()(c,deck),pi=printInfo[effKey],ci=cardInfo[nameKey(c.name)]||{};
   const where=isBinder?'In your binder':`In ${deck.name} · ${c.board==='side'?'sideboard':c.board==='maybe'?'maybeboard':'main deck'}`;
   $('#dlgBody').innerHTML=`<div class="dl">
     <div><img id="enImg" class="sw ${anim||''}" draggable="false" src="${url(pi?.img||ci.img||'')}" alt="${esc(c.name)} card" ${pi?.img||ci.img?'':'hidden'}>${SWHINT}</div>
@@ -2005,6 +2023,7 @@ function openCardEditor(deck,i,keepNav,anim){
       </div>
       <div class="binrow" style="margin-top:4px"><span id="enQtyRow">Copies <button type="button" data-q="-1" aria-label="One fewer">−</button><b id="enQty">${c.qty}</b><button type="button" data-q="1" aria-label="One more">+</button></span>
         <label style="display:flex;gap:6px;align-items:center;margin-left:auto;font-weight:600"><input type="checkbox" id="enFoil" ${c.foil?'checked':''}> Foil</label></div>
+      ${effKey&&!prKey(c)?`<p class="meta" style="margin:8px 0 0">Showing the printing of ${deck.cards.some(x=>x!==c&&prKey(x)===effKey&&nameKey(x.name)===nameKey(c.name))?'this card elsewhere in this deck':'the copy you own'}. Pick another above to set one for this card.</p>`:''}
       <label id="enPropLbl" hidden style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:14px;cursor:pointer"><input type="checkbox" id="enProp" checked> <span id="enPropTxt"></span></label>
       <div class="row" style="margin-top:12px"><button class="btn" type="button" id="enSave">Save changes</button><button class="btn danger" type="button" id="enDel">Remove</button><button class="btn alt" type="button" id="enMore">Card details</button></div>
       <div class="binrow" style="margin-top:12px"><select id="enDest" aria-label="Destination" style="min-height:44px;border:1px solid var(--line);padding:0 10px;background:var(--panel);flex:1;min-width:120px">${targetOptions(isBinder?addTarget():BINDER_ID,deck.id)}</select><button class="btn alt" type="button" id="enMove" style="background:var(--panel)">Move there</button><button class="btn alt" type="button" id="enCopy" style="background:var(--panel)">Copy there</button></div>
@@ -2012,7 +2031,8 @@ function openCardEditor(deck,i,keepNav,anim){
       <div id="enPrices" class="meta">Checking prices…</div>
     </div></div>`;
   const dlg=$('#dlg');if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');
-  let qty=c.qty,scope='all',pp=prKey(c);
+  let qty=c.qty,scope='all',pp=effKey;
+  const base=(()=>{const[bs,bc]=effKey?effKey.split('/'):['',''];const b={...c};if(bs){b.set=bs;b.cn=bc}return b})();
   $('#dlgBody').querySelectorAll('[data-q]').forEach(btn=>btn.onclick=()=>{qty=Math.max(0,Math.min(999,qty+(+btn.dataset.q)));$('#enQty').textContent=qty});
   $('#dlgBody').querySelectorAll('[data-sc]').forEach(btn=>btn.onclick=()=>{
     scope=btn.dataset.sc;$('#dlgBody').querySelectorAll('[data-sc]').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
@@ -2037,7 +2057,7 @@ function openCardEditor(deck,i,keepNav,anim){
   // other places holding this card with the same printing follow a printing change
   const oldKey=prKey(c);
   const others=()=>decks.flatMap(x=>x.cards.filter(y=>y!==c&&nameKey(y.name)===nameKey(c.name)&&prKey(y)===oldKey).map(y=>({d:x,y})));
-  const propUI=()=>{const o=others(),n=o.reduce((t,x)=>t+x.y.qty,0),show=scope==='all'&&pp!==oldKey&&n>0;
+  const propUI=()=>{const o=others(),n=o.reduce((t,x)=>t+x.y.qty,0),show=scope==='all'&&pp!==effKey&&n>0;
     $('#enPropLbl').hidden=!show;
     if(show)$('#enPropTxt').textContent=`Also use this printing for my ${n} other ${n===1?'copy':'copies'} (${[...new Set(o.map(x=>x.d.id===BINDER_ID?'Binder':x.d.name))].join(', ')})`};
   $('#dlgBody').querySelectorAll('[data-sc]').forEach(btn=>btn.addEventListener('click',()=>setTimeout(propUI,0)));
@@ -2050,7 +2070,7 @@ function openCardEditor(deck,i,keepNav,anim){
   };
   if($('#enDest').options.length){$('#enMove').onclick=()=>moveCopy(true);$('#enCopy').onclick=()=>moveCopy(false)}else $('#enDest').closest('.binrow').hidden=true;
   const picker=makePrintPicker($('#enPrint'),(k,p)=>{pp=k;propUI();setTimeout(()=>markDirty(),0);const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()});
-  picker.load(c.name,prKey(c));
+  picker.load(c.name,effKey);
   ['enCond','enLang','enFoil'].forEach(id=>$('#'+id)?.addEventListener('change',showPrices));
   showPrices();
   const refresh=()=>{
@@ -2085,7 +2105,7 @@ function openCardEditor(deck,i,keepNav,anim){
   };
   $('#enSave').onclick=()=>done(applySave().msg);
   // swipes never save: a printing swipe is a preview until Save is tapped
-  const dirty=()=>{const e=current();return!(sameEntry(e,c)&&e.board===c.board&&(scope==='one'||e.qty===c.qty))};
+  const dirty=()=>{const e=current();return!(sameEntry(e,base)&&e.board===c.board&&(scope==='one'||e.qty===c.qty))};
   const go=dir=>{
     const nav=edNav;if(!nav||nav.order.length<2)return;
     const lost=dirty();
@@ -2166,6 +2186,7 @@ function renderBinderValue(){
       <div class="row">${btn(binValBusy?'Calculating…':'Calculate value')}</div><div id="valProg"></div>`;
     return;
   }
+  const vpf=printFor();
   const max=Math.max(...VAL_SRC.map(([id])=>V2.totals[id]),1);
   const top=V2.entries.map(e=>({e,u:unitValue(e,src)})).filter(x=>x.u!=null).sort((a,b)=>b.u*b.e.qty-a.u*a.e.qty).slice(0,10);
   const relayOff=!settings.relay;
@@ -2180,7 +2201,7 @@ function renderBinderValue(){
     <label class="field" style="margin:10px 0 0;max-width:320px">Value at<select id="valSrc">${VAL_SRC.map(([id,l])=>`<option value="${id}" ${id===src?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     <div class="sum" style="margin-top:14px">${VAL_SRC.map(([id,l])=>`<div class="srow ${id===src?'best':''}"><div class="nm">${esc(l)}</div><div class="bar2"><i style="width:${V2.totals[id]?Math.max(2,V2.totals[id]/max*100):0}%"></i></div><b>${V2.totals[id]?fmt(V2.totals[id]):'—'}</b>
       <div class="miss">${(id==='401'||id==='f2f')&&relayOff?'Needs the price relay (Decks → Settings)':V2.missing[id]?`${V2.missing[id]} card${V2.missing[id]>1?'s':''} not priced or out of stock`:'Every card priced'}</div></div>`).join('')}</div>
-    ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};const im=printInfo[prKey(e)]?.sm||c.sm;return`<li ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`}>${im?`<img src="${url(im)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${detailTag(e)?' · '+esc(detailTag(e)):''}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
+    ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};const im=printInfo[vpf(e,e.did?deckById(e.did):deckById(BINDER_ID))]?.sm||c.sm;return`<li ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`}>${im?`<img src="${url(im)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${detailTag(e)?' · '+esc(detailTag(e)):''}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
     <div class="row" style="margin-top:14px">${btn(binValBusy?'Calculating…':'Refresh prices',true)}</div>
     <p class="meta" style="margin:10px 0 0">Each card is valued as you recorded it: its printing (or the cheapest printing if you didn't pick one), foil, condition and language. Stores use their own price for that condition; TCGplayer and Cardmarket are adjusted by your condition discounts (Decks → Settings) and are mostly English prices. These are what cards sell for, not what a store would pay you.</p>
     </details>`;
@@ -2210,7 +2231,8 @@ function renderBinderGrid(){
     return;
   }
   const MAX=1500;let shown=0,html='';
-  const tile=(e,badge)=>{const c=ci(e),pi=printInfo[prKey(e)],img=pi?.img||c.img,tag=detailTag(e),uv=unitValue(e);
+  const bpf=printFor(),homeOf=e=>e.did?deckById(e.did):deckById(BINDER_ID);
+  const tile=(e,badge)=>{const c=ci(e),pi=printInfo[bpf(e,homeOf(e))],img=pi?.img||c.img,tag=detailTag(e),uv=unitValue(e);
     return`<button class="vcard" type="button" ${e.from?`data-card="${esc(e.name)}" data-bd="${esc(e.did)}" data-bi="${e.di}"`:`data-entry="${e.i}"`} aria-label="${esc(e.qty+' × '+e.name+(tag?' '+tag:'')+(e.from?' in '+e.from:''))}">${img?`<img loading="lazy" src="${url(img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${tag?`<span class="dt">${esc(tag)}</span>`:''}${e.foil?'<span class="f">FOIL</span>':''}${!e.from&&store.get('cpf.qe',false)?'<span class="qe"><span data-qe="-1" role="button" aria-label="Remove one">−</span><span data-qe="1" role="button" aria-label="Add one">+</span></span>':''}</span>${uv!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(uv)}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
   for(const e of list){
     if(shown>=MAX)break;
