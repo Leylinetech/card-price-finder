@@ -2237,7 +2237,9 @@ function route(keep){
   else viewDeck(h.slice(5));
   if(!keep)window.scrollTo(0,0);
 }
-window.addEventListener('hashchange',route);
+window.addEventListener('popstate',()=>{const d=$('#dlg');if(d.open)d.close()});
+// never change screens underneath an open card
+window.addEventListener('hashchange',()=>{const d=$('#dlg');if(d.open)d.close();route()});
 
 /* =================== wiring =================== */
 $('#form').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();run($('#q').value)});
@@ -2263,8 +2265,11 @@ $('#close').addEventListener('click',()=>$('#dlg').close());
 {let lockY=0;
  new MutationObserver(()=>{
   const open=$('#dlg').hasAttribute('open'),b=document.body;
-  if(open&&!b.classList.contains('locked')){lockY=window.scrollY;b.style.top=-lockY+'px';b.classList.add('locked')}
-  else if(!open&&b.classList.contains('locked')){b.classList.remove('locked');b.style.top='';window.scrollTo(0,lockY)}
+  if(open&&!b.classList.contains('locked')){lockY=window.scrollY;b.style.top=-lockY+'px';b.classList.add('locked');
+    // the phone's Back button or back-swipe closes the card instead of leaving the page underneath
+    try{history.pushState({dlg:1},'')}catch{}}
+  else if(!open&&b.classList.contains('locked')){b.classList.remove('locked');b.style.top='';window.scrollTo(0,lockY);
+    if(history.state?.dlg)try{history.back()}catch{}}
  }).observe($('#dlg'),{attributes:true,attributeFilter:['open']});}
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 
