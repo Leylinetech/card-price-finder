@@ -15,12 +15,12 @@
 <meta name="description" content="Search Magic cards, compare prices in Canadian dollars across stores, and keep your deck lists.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f5f3ef,#111113);--panel:light-dark(#ffffff,#1c1c20);--ink:light-dark(#18181b,#f3f3f4);--mute:light-dark(#5c5c64,#a4a4ad);--line:light-dark(#e3dfd8,#2f2f36);--red:#b80f2a;--red2:#8e0a1f;--gold:#f6b800;--link:light-dark(#1d4ed8,#8fb0ff);--chip:light-dark(#efece6,#26262c);--good:light-dark(#0f7a3d,#5fd393);--warn:light-dark(#fff2cc,#3a2e08)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Rubik,Inter,system-ui,sans-serif;margin:0;line-height:1.1}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;margin:0;line-height:1.1}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--link)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -54,11 +54,12 @@ body[data-view=decks] #searchbox,body[data-view=binder] #searchbox{display:none}
 <header>
   <div class="wrap">
     <div class="top">
-      <h1>ManaLedger</h1>
+      <h1><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="7" width="19" height="27" rx="4" transform="rotate(-12 15 20)" fill="#fff" opacity=".35"/><rect x="15" y="6" width="19" height="27" rx="4" transform="rotate(9 24 20)" fill="#f6b800"/><path d="M24.5 13.5l2 4.6 4.6 2-4.6 2-2 4.6-2-4.6-4.6-2 4.6-2z" transform="rotate(9 24 20)" fill="#8e0a1f"/></svg>ManaLedger</h1>
       <nav class="tabs" aria-label="Sections">
-        <a href="#search" id="tabSearch">Search</a>
-        <a href="#decks" id="tabDecks">Decks</a>
-        <a href="#binder" id="tabBinder">Binder</a>
+        <span class="ind" aria-hidden="true"></span>
+        <a href="#search" id="tabSearch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Search</span></a>
+        <a href="#decks" id="tabDecks"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="11" height="15" rx="2"/><path d="M9 3h9a2 2 0 0 1 2 2v13"/></svg><span>Decks</span></a>
+        <a href="#binder" id="tabBinder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v18M12 8h4M12 12h4"/></svg><span>Binder</span></a>
       </nav>
     </div>
     <div id="searchbox">
@@ -91,7 +92,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .card h3{font-size:17px;font-weight:600;line-height:1.2}
 .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--chip);color:var(--ink)}
 .own{display:block;background:var(--warn);border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:600;margin-top:4px}
-.price{font-family:Rubik,Inter,sans-serif;font-size:26px;font-weight:800;margin-top:6px;line-height:1.1}
+.price{font-family:Outfit,Inter,sans-serif;font-size:26px;font-weight:800;margin-top:6px;line-height:1.1}
 .price small{display:block;font-family:Inter,sans-serif;font-size:12px;font-weight:500;color:var(--mute)}
 .none{font-size:15px;color:var(--mute);margin-top:6px}
 .more{list-style:none;margin:4px 0 0;padding:0;font-size:13px}
@@ -150,11 +151,11 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .srow .bar2 i{display:block;height:100%;background:light-dark(#c9c4bb,#4a4a52)}
 .srow.mix .bar2 i{background:var(--gold)}
 .srow.best .bar2 i{background:var(--red)}
-.srow b{font-family:Rubik,Inter,sans-serif;font-size:19px;font-weight:800;white-space:nowrap}
+.srow b{font-family:Outfit,Inter,sans-serif;font-size:19px;font-weight:800;white-space:nowrap}
 .srow .nm{font-weight:600;font-size:15px;line-height:1.2}
 .srow .miss{grid-column:2/4;font-size:13px;color:var(--mute);margin-top:-6px}
 .verdict{font-size:17px;margin:4px 0 12px}
-.verdict strong{font-family:Rubik,Inter,sans-serif}
+.verdict strong{font-family:Outfit,Inter,sans-serif}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .shop .panel{margin:0}
 .shop ul{list-style:none;padding:0;margin:6px 0 10px;font-size:14px}
@@ -183,14 +184,14 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 .vcard img,.vcard .ph{width:100%;aspect-ratio:63/88;border-radius:4.75%/3.5%;display:block;object-fit:cover;background:var(--chip);box-shadow:0 1px 3px rgb(0 0 0/.25)}
 .vcard .ph{display:flex;align-items:flex-start;justify-content:center;padding:10% 8px 8px 30px;font-size:12px;font-weight:600;text-align:center;color:var(--ink);border:1px solid var(--line)}
 .vcard .bd{position:absolute;top:11.5%;left:-4px;right:3%;display:flex;gap:4px;align-items:center;pointer-events:none}
-.vcard .q{background:var(--ink);color:var(--bg);font-weight:800;font-family:Rubik,Inter,sans-serif;font-size:14px;line-height:1.3;border-radius:0 8px 8px 0;padding:1px 8px 1px 7px;box-shadow:0 1px 3px rgb(0 0 0/.35);margin-right:auto}
+.vcard .q{background:var(--ink);color:var(--bg);font-weight:800;font-family:Outfit,Inter,sans-serif;font-size:14px;line-height:1.3;border-radius:0 8px 8px 0;padding:1px 8px 1px 7px;box-shadow:0 1px 3px rgb(0 0 0/.35);margin-right:auto}
 .vcard .f,.vcard .o{font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 5px;box-shadow:0 1px 2px rgb(0 0 0/.3)}
 .vcard .f{background:var(--gold);color:#18181b}
 .vcard .o{background:var(--warn);color:var(--ink)}
 .lrows{display:flex;flex-direction:column}
 .lrow{display:grid;grid-template-columns:auto 44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;text-align:left;width:100%}
 .lrow img,.lrow .ph{width:44px;aspect-ratio:63/88;border-radius:3px;object-fit:cover;background:var(--chip);display:block}
-.lrow .qq{font-family:Rubik,Inter,sans-serif;font-weight:800;font-size:17px;min-width:1.6em;text-align:right}
+.lrow .qq{font-family:Outfit,Inter,sans-serif;font-weight:800;font-size:17px;min-width:1.6em;text-align:right}
 .lrow .nm2{font-weight:600;line-height:1.25}
 .lrow .ty{font-size:12.5px;color:var(--mute)}
 .lrow .pr{font-size:14px;font-weight:600;white-space:nowrap}
@@ -236,9 +237,9 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 .vcard .dt{background:#2b2b33;color:#fff;font-size:10px;font-weight:800;border-radius:5px;padding:1px 5px;box-shadow:0 1px 2px rgb(0 0 0/.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%}
 .binrow{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;background:var(--chip);border-radius:12px;font-weight:600;flex-wrap:wrap}
 .binrow button{width:44px;height:44px;border:0;border-radius:10px;background:var(--panel);font-size:22px;font-weight:700;cursor:pointer}
-.binrow b{font-family:Rubik,Inter,sans-serif;font-size:22px;min-width:1.5em;text-align:center}
+.binrow b{font-family:Outfit,Inter,sans-serif;font-size:22px;min-width:1.5em;text-align:center}
 .bsum{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
-.bsum b{font-family:Rubik,Inter,sans-serif;font-size:24px;display:block;line-height:1.1}
+.bsum b{font-family:Outfit,Inter,sans-serif;font-size:24px;display:block;line-height:1.1}
 </style>
 <main class="wrap" id="viewBinder" hidden></main>
 
@@ -258,6 +259,156 @@ dialog::backdrop{background:rgb(0 0 0/.6)}
 .adddeck select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);flex:1}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;z-index:9;max-width:92vw}
 </style>
+<style id="polish">
+:root{--bg:light-dark(#f6f4f1,#0e0e11);--panel:light-dark(#ffffff,#18181d);--line:light-dark(#e9e4dc,#2a2a31);--chip:light-dark(#efebe5,#24242b);--red:#c1122f;--red2:#8e0a1f;--accent:light-dark(#c1122f,#ff6b81);--r:18px;--ease:cubic-bezier(.2,.8,.2,1);
+  --sh:0 1px 2px rgb(20 10 10/.05),0 10px 26px -14px rgb(20 10 10/.22);--sh2:0 2px 6px rgb(20 10 10/.08),0 22px 44px -18px rgb(20 10 10/.4)}
+body{background:radial-gradient(900px 420px at 85% 0,color-mix(in srgb,var(--red) 8%,transparent),transparent 70%) no-repeat,var(--bg);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{letter-spacing:-.02em}
+::selection{background:color-mix(in srgb,var(--gold) 60%,transparent)}
+
+/* keyframes */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,16px) scale(.96)}}
+@keyframes deal{from{opacity:0;transform:translate(-36px,-28px) rotate(-10deg) scale(.86)}}
+@keyframes drift{50%{transform:translate(-6%,8%) scale(1.15)}}
+@keyframes stripes{to{background-position:28px 0}}
+
+/* header */
+header{position:relative;overflow:clip;background:linear-gradient(135deg,#cf1836 0%,#a60d27 45%,#6d0819 100%);padding:calc(14px + env(safe-area-inset-top)) 0 16px;box-shadow:0 12px 30px -18px rgb(110 8 25/.7)}
+header::before,header::after{content:"";position:absolute;border-radius:50%;filter:blur(50px);pointer-events:none;animation:drift 16s ease-in-out infinite}
+header::before{width:420px;height:420px;right:-120px;top:-220px;background:rgb(246 184 0/.32)}
+header::after{width:360px;height:360px;left:-140px;bottom:-260px;background:rgb(255 90 120/.35);animation-duration:21s;animation-direction:reverse}
+header .wrap{position:relative;z-index:1}
+header h1{display:flex;align-items:center;gap:10px;font-size:clamp(24px,4.6vw,32px);font-weight:800}
+.logo{width:1.25em;height:1.25em;flex:none;filter:drop-shadow(0 2px 4px rgb(0 0 0/.3))}
+body[data-view=search] header{padding-bottom:26px}
+header p{margin:18px 0 14px;font-size:clamp(17px,3.2vw,22px);font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.25;max-width:26em;opacity:1;text-wrap:balance}
+.fx{margin-top:12px;font-size:12px;opacity:.8}
+body:not([data-view=search]) .fx{display:none}
+form.search{background:#fff;border-radius:18px;padding:6px;gap:6px;box-shadow:0 18px 40px -16px rgb(0 0 0/.55);transition:box-shadow .25s var(--ease),transform .25s var(--ease)}
+form.search:focus-within{box-shadow:0 0 0 4px rgb(246 184 0/.55),0 18px 40px -16px rgb(0 0 0/.55);transform:translateY(-1px)}
+form.search input{background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 12px center/20px no-repeat;padding-left:42px;outline:0!important;box-shadow:none!important}
+form.search button{border-radius:13px;background:linear-gradient(180deg,#ffcb2e,#f6b800);transition:transform .15s var(--ease),filter .15s}
+form.search button:active{transform:scale(.96)}
+
+/* nav: pill with sliding indicator; bottom tab bar on phones */
+nav.tabs{position:relative;background:rgb(0 0 0/.22);padding:4px;gap:0;--x:0px;--w:0px}
+nav.tabs .ind{position:absolute;top:4px;bottom:4px;left:0;width:var(--w);transform:translateX(var(--x));background:#fff;border-radius:999px;box-shadow:0 2px 8px rgb(0 0 0/.25);transition:transform .4s var(--ease),width .4s var(--ease)}
+nav.tabs a{position:relative;z-index:1;gap:7px;padding:0 16px;transition:color .25s}
+nav.tabs a[aria-current=page]{background:none;color:var(--red)}
+nav.tabs svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:720px){
+  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  header{border-radius:0 0 26px 26px}
+  nav.tabs{position:fixed;z-index:20;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);padding:6px;border-radius:22px;background:color-mix(in srgb,var(--panel) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid var(--line);box-shadow:var(--sh2)}
+  nav.tabs .ind{top:6px;bottom:6px;border-radius:16px;background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:none}
+  nav.tabs a{flex-direction:column;justify-content:center;gap:2px;min-height:50px;padding:0;font-size:11.5px;color:var(--mute);border-radius:16px}
+  nav.tabs a[aria-current=page]{color:var(--accent)}
+  nav.tabs svg{width:22px;height:22px;transition:transform .3s var(--ease)}
+  nav.tabs a[aria-current=page] svg{transform:translateY(-1px) scale(1.08)}
+  .toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+
+/* surfaces */
+.panel,.card,.dcard{border-radius:var(--r);box-shadow:var(--sh);border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.card{transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.card .art{overflow:hidden}
+.card img{transition:transform .45s var(--ease)}
+.dcard{position:relative;overflow:hidden;min-height:118px;transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.dcard:has(.fan){padding-right:132px}
+.dcard h3{font-size:21px;font-weight:700}
+.fan{position:absolute;right:8px;top:50%;width:118px;height:84px;transform:translateY(-42%);pointer-events:none}
+.fan img{position:absolute;top:0;left:50%;width:58px;margin-left:-29px;border-radius:4px;box-shadow:0 4px 10px rgb(0 0 0/.3);transform-origin:50% 120%;transition:transform .4s var(--ease)}
+.fan img:nth-child(1){transform:rotate(-16deg) translateX(-14px)}
+.fan img:nth-child(2){transform:rotate(0)}
+.fan img:nth-child(3){transform:rotate(16deg) translateX(14px)}
+.fan img:only-child{transform:rotate(4deg)}
+@media(hover:hover){
+  .card:hover,.dcard:hover{transform:translateY(-4px);box-shadow:var(--sh2)}
+  .card:hover img{transform:scale(1.03)}
+  .dcard:hover .fan img:nth-child(1){transform:rotate(-24deg) translateX(-22px)}
+  .dcard:hover .fan img:nth-child(3){transform:rotate(24deg) translateX(22px)}
+  .dcard:hover .fan img:nth-child(2){transform:translateY(-6px)}
+  .vcard:hover img{transform:translateY(-5px) scale(1.025);box-shadow:0 14px 26px -10px rgb(0 0 0/.55)}
+  .vstack .vcard:hover img{transform:translateY(-14px)}
+  .lrow:hover,.topv li[data-card]:hover,.topv li[data-entry]:hover{background:color-mix(in srgb,var(--chip) 60%,transparent)}
+  .btn:hover,.chips button:hover{filter:brightness(1.06)}
+  .links a:hover{background:var(--chip)}
+}
+.vcard img,.vcard .ph{transition:transform .28s var(--ease),box-shadow .28s var(--ease);box-shadow:0 2px 6px rgb(0 0 0/.28)}
+.vcard:active img{transform:scale(.97)}
+.lrow{border-radius:10px;transition:background .2s}
+.price{font-size:28px;letter-spacing:-.02em}
+.own{border-radius:10px}
+
+/* controls */
+.btn{border-radius:12px;transition:transform .15s var(--ease),filter .15s,box-shadow .2s;background:linear-gradient(180deg,#d41c3a,#b40f2a);box-shadow:0 6px 14px -8px rgb(180 15 42/.8)}
+.btn.alt{background:var(--chip);box-shadow:none}
+.btn.gold{background:linear-gradient(180deg,#ffcb2e,#f6b800);box-shadow:0 6px 14px -8px rgb(246 184 0/.9)}
+.btn.danger{background:none;box-shadow:none}
+.btn:active,.chips button:active,.binrow button:active,.seg button:active{transform:scale(.96)}
+.chips button{transition:transform .15s var(--ease),background .2s,color .2s,filter .15s;font-weight:500}
+.seg{border:0;background:var(--chip);padding:3px;gap:2px;border-radius:13px;overflow:visible}
+.seg button{background:none;border-radius:10px;min-height:38px;color:var(--mute);transition:background .25s var(--ease),color .2s,box-shadow .25s,transform .15s}
+.seg button[aria-pressed=true]{background:light-dark(#fff,#3b3b46);color:var(--ink);box-shadow:0 1px 4px rgb(0 0 0/.18)}
+input:not([type=checkbox]):not([type=file]),select,textarea,.pp-btn{border-radius:12px!important;transition:border-color .2s,box-shadow .2s}
+input:not([type=checkbox]):focus-visible,select:focus-visible,textarea:focus-visible{outline:0;border-color:var(--accent)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+input[type=checkbox]{cursor:pointer}
+.binrow{border-radius:14px}.binrow button{border-radius:12px;transition:transform .15s var(--ease)}
+.sug,.pp-list{border-radius:16px;box-shadow:var(--sh2);animation:pop .22s var(--ease)}
+.err{border-radius:14px}
+details#settings>summary{list-style:none}
+details#settings>summary::-webkit-details-marker{display:none}
+details#settings>summary::after{content:"▾";float:right;transition:transform .3s var(--ease)}
+details#settings[open]>summary::after{transform:rotate(180deg)}
+
+/* sticky deck tabs */
+.tabs2{position:sticky;top:0;z-index:4;margin:4px -16px 6px;padding:8px 16px;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+
+/* bars, progress, skeletons */
+.srow .bar2{height:22px;border-radius:999px}
+.srow .bar2 i{border-radius:999px;transform-origin:left;animation:grow .8s var(--ease) backwards}
+.srow.best .bar2 i{background:linear-gradient(90deg,#e0324e,#b40f2a)}
+.srow.mix .bar2 i{background:linear-gradient(90deg,#ffd54d,#f6b800)}
+.srow:nth-child(2) .bar2 i{animation-delay:.07s}.srow:nth-child(3) .bar2 i{animation-delay:.14s}.srow:nth-child(4) .bar2 i{animation-delay:.21s}.srow:nth-child(5) .bar2 i{animation-delay:.28s}
+.prog{height:10px}
+.prog i{border-radius:99px;background:repeating-linear-gradient(-45deg,#d41c3a 0 10px,#b40f2a 10px 20px);background-size:28px 100%;animation:stripes .7s linear infinite;transition:width .35s var(--ease)}
+.skel{animation:none}
+.skel .ph,.skel .meta{border-radius:10px;background:linear-gradient(100deg,var(--chip) 30%,light-dark(#fbf9f6,#32323c) 50%,var(--chip) 70%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+
+/* entrances (only while a view has just opened, so typing in filters never re-animates) */
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.cgroup,.panel,.dhead,.chips){animation:rise .5s var(--ease) backwards}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(2){animation-delay:.04s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(3){animation-delay:.08s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(4){animation-delay:.12s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(5){animation-delay:.16s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(6){animation-delay:.2s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(7){animation-delay:.24s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(8){animation-delay:.28s}
+main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(n+9){animation-delay:.32s}
+.vcard.deal{animation:deal .5s var(--ease) backwards;animation-delay:calc(var(--i,0)*80ms)}
+#result>*,#metaBody>*{animation:rise .45s var(--ease) backwards}
+
+/* dialog: pop on desktop, bottom sheet on phones */
+dialog{border-radius:24px;box-shadow:0 40px 80px -20px rgb(0 0 0/.6)}
+dialog[open]{animation:pop .3s var(--ease)}
+dialog::backdrop{background:rgb(10 6 8/.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .3s}
+.dl img{box-shadow:0 18px 36px -14px rgb(0 0 0/.6);transition:transform .25s var(--ease)}
+.close{z-index:2;transition:transform .2s var(--ease)}
+.close:hover{transform:rotate(90deg)}
+@media(max-width:640px){
+  dialog{margin:auto 0 0;max-width:100vw;width:100vw;max-height:92dvh;border-radius:26px 26px 0 0}
+  dialog[open]{animation:sheetUp .38s var(--ease)}
+  dialog::before{content:"";display:block;width:44px;height:5px;border-radius:9px;background:var(--line);margin:10px auto -6px}
+}
+.toast{border-radius:14px;box-shadow:var(--sh2);padding:12px 18px;z-index:30}
+.toast:not([hidden]){animation:toastIn .32s var(--ease)}
+</style>
 <dialog id="dlg" aria-label="Card details"><button class="close" id="close" aria-label="Close">×</button><div id="dlgBody"></div></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
 
@@ -272,8 +423,32 @@ const fmt=n=>n==null||isNaN(n)?'—':money.format(n);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘`]/g,"'").replace(/\s+/g,' ').trim();
 const nameKey=s=>norm(String(s).split(' // ')[0]);
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function enter(el){if(!el)return;el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('enter'),1100)}
+function moveInd(){const nav=document.querySelector('nav.tabs'),cur=nav?.querySelector('[aria-current]');if(!cur)return;nav.style.setProperty('--x',cur.offsetLeft+'px');nav.style.setProperty('--w',cur.offsetWidth+'px')}
+addEventListener('resize',moveInd);document.fonts?.ready.then(moveInd);
+/* numbers marked data-money count up when they appear */
+function countUp(root){
+  if(!root)return;
+  for(const el of root.querySelectorAll('[data-money]')){
+    const to=+el.dataset.money;if(!isFinite(to))continue;
+    if(calm()||to<=0){el.textContent=money.format(to);continue}
+    const t0=performance.now(),dur=700;
+    const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=money.format(to*e);if(k<1&&el.isConnected)requestAnimationFrame(step)};
+    requestAnimationFrame(step);
+  }
+}
+/* the large card in a dialog tilts toward the pointer */
+document.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse'||calm())return;
+  const im=e.target.closest?.('.dl img');
+  for(const x of document.querySelectorAll('.dl img'))if(x!==im)x.style.transform='';
+  if(!im)return;
+  const r=im.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;
+  im.style.transform=`perspective(900px) rotateY(${px*12}deg) rotateX(${-py*12}deg) scale(1.02)`;
+});
 let toastT;
-function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=true;void t.offsetWidth;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied')}catch{toast('Copy did not work in this browser')}}
 
 const state={sort:store.get('cpf.sort','price-desc'),priced:store.get('cpf.priced',false),cards:[],fx:{usd:1.38,eur:1.6,date:'estimate',live:false},q:'',seq:0};
@@ -629,7 +804,7 @@ async function loadPrintings(name){
 
 /* TCGplayer / Cardmarket: one printing's prices, or the cheapest printing when none is chosen */
 async function apiMtgCard(name,foil){
-  const r=await scryFetch('https://api.scryfall.com/cards/search?'+new URLSearchParams({q:`!"${name.replace(/"/g,'')}" game:paper -border:gold -is:oversized -set:ced -set:cei -set:30a`,unique:'prints'}));
+  const r=await scryFetch('https://api.scryfall.com/cards/search?'+new URLSearchParams({q:`!"${name.replace(/"/g,'')}" game:paper -border:gold -is:oversized -layout:art_series -set:ced -set:cei -set:30a`,unique:'prints'}));
   if(r.status===404)return{tcg:{cad:null,reason:'Not found'},cm:{cad:null,reason:'Not found'}};
   const d=await r.json();
   if(!r.ok)throw new Error(d.details||'Scryfall '+r.status);
@@ -787,6 +962,7 @@ async function run(q){
   for(const c of cards){const m=c.prices[0];c.main=m?toCad(m.val,m.cur):null}
   state.cards=cards;state.total=total;
   $('#errs').innerHTML=errs.map(e=>`<div class="err">${esc(e)}</div>`).join('');
+  enter($('#viewSearch'));
   render();
 }
 function sorted(){
@@ -893,7 +1069,8 @@ function viewDeckList(){
     ${relayOk?'':`<div class="panel" style="background:var(--warn);border-color:transparent"><b>401 Games and Face to Face prices are off.</b> They need the small price relay set up once. See Settings below. TCGplayer and Cardmarket prices work now.</div>`}
     ${realDecks().length?`<div class="decklist">${realDecks().filter(d=>{const cur=store.get('cpf.deckFmt','');return!cur||(cur==='none'?!d.format:d.format===cur)}).sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
       const t=deckTotals[d.id];
-      return`<a class="dcard" href="#deck-${esc(d.id)}">
+      const fan=d.cards.filter(c=>c.board==='main').map(c=>({c,ci:cardInfo[nameKey(c.name)]})).filter(x=>x.ci&&!x.ci.missing&&(printInfo[prKey(x.c)]?.sm||x.ci.sm)).sort((a,b)=>(typeOf(a.ci.type)==='Land')-(typeOf(b.ci.type)==='Land')||(b.ci.cmc||0)-(a.ci.cmc||0)).slice(0,3);
+      return`<a class="dcard" href="#deck-${esc(d.id)}">${fan.length?`<span class="fan" aria-hidden="true">${fan.map(x=>`<img loading="lazy" src="${url(printInfo[prKey(x.c)]?.sm||x.ci.sm)}" alt="">`).join('')}</span>`:''}
         <h3>${esc(d.name)}</h3>
         <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''}</div>
         <div class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</div>
@@ -901,6 +1078,8 @@ function viewDeckList(){
       </a>`}).join('')}</div>`
     :`<div class="panel"><h3>No decks yet</h3><p>Paste a deck list to price it at 401 Games, Face to Face, TCGplayer and Cardmarket, and see whether one store or a mix is cheaper. Mark decks you own, and the app warns you before you buy those cards again.</p><a class="btn" href="#new">Add your first deck</a></div>`}
     ${settingsPanel()}`;
+  // card art for the deck tiles (first 300 different cards), then redraw once
+  loadCardInfo([...new Set(realDecks().flatMap(d=>d.cards.filter(c=>c.board==='main').map(c=>c.name)))].slice(0,300)).then(ch=>{if(ch&&location.hash==='#decks')viewDeckList()});
 }
 
 function settingsPanel(){
@@ -1094,7 +1273,7 @@ function viewDeck(id,autoPrice){
   if(deckTab==='draw')renderDraw(d);
   $('#drawPane').addEventListener('click',e=>{
     const a=e.target.closest('[data-draw]');
-    if(a){const one=a.dataset.draw==='one';if(!one)newHand(d);else if(draw.n<drawLimit())draw.n++;renderDraw(d);
+    if(a){const one=a.dataset.draw==='one';if(!one)newHand(d);else if(draw.n<drawLimit()){draw.n++;draw.anim=draw.n-1}renderDraw(d);
       if(one){const t=[...$('#drawPane').querySelectorAll('.vcard')].pop();t?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
       return}
     const b=e.target.closest('[data-card]');if(b){if(b.dataset.di>=0)openCardEditor(d,+b.dataset.di);else openDeckCard(b.dataset.card)}
@@ -1126,7 +1305,7 @@ const mainSig=d=>JSON.stringify(d.cards.filter(c=>c.board==='main').map(c=>[c.na
 function newHand(d){
   const lib=[];
   d.cards.forEach((c,di)=>{if(c.board==='main')for(let k=0;k<c.qty;k++)lib.push({name:c.name,set:c.set,cn:c.cn,foil:!!c.foil,di})});
-  draw={id:d.id,sig:mainSig(d),lib:shuffle(lib),n:Math.min(HAND,lib.length),hands:(draw.id===d.id?draw.hands:0)+1};
+  draw={id:d.id,anim:0,sig:mainSig(d),lib:shuffle(lib),n:Math.min(HAND,lib.length),hands:(draw.id===d.id?draw.hands:0)+1};
 }
 function renderDraw(d){
   const pane=$('#drawPane');if(!pane)return;
@@ -1137,18 +1316,19 @@ function renderDraw(d){
   const hand=shown.slice(0,HAND),extra=shown.slice(HAND);
   const isLand=x=>typeOf(cardInfo[nameKey(x.name)]?.type)==='Land';
   const lands=hand.filter(isLand).length;
-  const tile=(x,label)=>{const img=printInfo[prKey(x)]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
+  const tile=(x,label,idx)=>{const img=printInfo[prKey(x)]?.img||cardInfo[nameKey(x.name)]?.img;return`<button class="vcard${idx>=draw.anim?' deal':''}" style="--i:${Math.max(0,idx-draw.anim)}" type="button" data-card="${esc(x.name)}" data-di="${x.di}" aria-label="${esc(label+': '+x.name)}">${img?`<img src="${url(img)}" alt="">`:`<div class="ph">${esc(x.name)}</div>`}<span class="bd"><span class="q" style="font-size:12px">${esc(label)}</span>${x.foil?'<span class="f">FOIL</span>':''}</span></button>`};
   const atMax=draw.n>=drawLimit();
   pane.innerHTML=`
     <div class="panel" style="margin-top:12px">
       <div class="row" style="justify-content:space-between">
-        <div><b style="font-family:Rubik,Inter,sans-serif;font-size:22px">${draw.n} of ${Math.min(MAX_DRAW,size)}</b><div class="meta">cards drawn · ${size-draw.n} left in library · hand #${draw.hands}</div></div>
+        <div><b style="font-family:Outfit,Inter,sans-serif;font-size:22px">${draw.n} of ${Math.min(MAX_DRAW,size)}</b><div class="meta">cards drawn · ${size-draw.n} left in library · hand #${draw.hands}</div></div>
         <div class="row"><button class="btn alt" type="button" data-draw="new">New hand</button><button class="btn gold" type="button" data-draw="one" ${atMax?'disabled':''}>${atMax?(draw.n>=size?'Library empty':'20-card limit'):'Draw a card'}</button></div>
       </div>
     </div>
-    <section class="cgroup"><h3>Opening hand <small>${hand.length} cards · ${lands} land${lands===1?'':'s'}</small></h3><div class="bgrid">${hand.map((n,i)=>tile(n,String(i+1))).join('')}</div></section>
-    ${extra.length?`<section class="cgroup"><h3>Draws <small>${extra.length}</small></h3><div class="bgrid">${extra.map((n,i)=>tile(n,'Draw '+(i+1))).join('')}</div></section>`:''}
+    <section class="cgroup"><h3>Opening hand <small>${hand.length} cards · ${lands} land${lands===1?'':'s'}</small></h3><div class="bgrid">${hand.map((n,i)=>tile(n,String(i+1),i)).join('')}</div></section>
+    ${extra.length?`<section class="cgroup"><h3>Draws <small>${extra.length}</small></h3><div class="bgrid">${extra.map((n,i)=>tile(n,'Draw '+(i+1),HAND+i)).join('')}</div></section>`:''}
     <p class="meta" style="margin-top:10px">Shuffled from the ${size}-card main deck; the sideboard isn't included. Tap a card to see it large.</p>`;
+  draw.anim=Infinity;
 }
 
 function renderCards(d){
@@ -1252,8 +1432,8 @@ function showResult(d){
   const sumHtml=rows.map(r=>`<div class="srow ${r.kind==='mix'?'mix':''} ${bestSingle&&r.id===bestSingle.id?'best':''}">
       <div class="nm">${r.kind==='mix'?`Best mix<div class="small">${P.mix.ids.map(i=>esc(SNAME[i])).join(' + ')||'no stores chosen'}</div>`:esc(r.name)}</div>
       <div class="bar2"><i style="width:${r.cards?Math.max(2,r.total/max*100):0}%"></i></div>
-      <b>${r.cards?fmt(r.total):'—'}</b>
-      <div class="miss">${r.missing.length?`Missing ${r.missing.length} card${r.missing.length>1?'s':''}: ${r.missing.slice(0,4).map(l=>esc(l.name)).join(', ')}${r.missing.length>4?'…':''}`:(r.cards?'Has every card':'')}${r.shipping?` · includes ${fmt(r.shipping)} shipping`:''}${!r.cards&&(r.id==='401'||r.id==='f2f')&&relayOff?'Store prices not set up yet':''}</div>
+      <b ${r.cards?`data-money="${r.total}"`:''}>${r.cards?fmt(r.total):'—'}</b>
+      <div class="miss">${r.missing.length?`Missing ${r.missing.length} card${r.missing.length>1?'s':''}: ${r.missing.slice(0,4).map(l=>esc(l.name)).join(', ')}${r.missing.length>4?'…':''}`:(r.cards?'Has every card':'')}${r.shipping?` · includes ${fmt(r.shipping)} shipping`:''}${!r.cards&&(r.id==='401'||r.id==='f2f')&&relayOff?' · Store prices not set up yet':''}</div>
     </div>`).join('');
 
   const shop=Object.entries(P.mix.buy).map(([id,items])=>{
@@ -1285,6 +1465,7 @@ function showResult(d){
     ${relayOff?`<p class="meta" style="margin-top:10px">401 Games and Face to Face need the price relay. Set it up in Decks → Settings.</p>`:''}</div>
     ${!owned&&shop?`<h3 style="margin:22px 0 10px;font-size:21px">Shopping list for the best mix</h3><div class="shop">${shop}</div>`:''}
     ${table}`;
+  countUp($('#result'));
 }
 V.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)copy(b.dataset.copy)});
 V.addEventListener('click',e=>{const b=e.target.closest('[data-fmt]');if(b){store.set('cpf.deckFmt',b.dataset.fmt);viewDeckList()}});
@@ -1742,7 +1923,7 @@ function renderBinderValue(){
   box.innerHTML=`
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div><h3 style="margin:0">Collection value</h3>
-        <div style="font-family:Rubik,Inter,sans-serif;font-size:clamp(30px,8vw,40px);font-weight:800;line-height:1.1;margin-top:6px">${fmt(V2.totals[src])}</div>
+        <div style="font-family:Outfit,Inter,sans-serif;font-size:clamp(30px,8vw,40px);font-weight:800;line-height:1.1;margin-top:6px;letter-spacing:-.02em" data-money="${V2.totals[src]}">${fmt(V2.totals[src])}</div>
         <div class="meta">${esc(scope)} · ${V2.copies} cards${V2.missing[src]?` · ${V2.missing[src]} without a price here`:''}</div></div>
       <label class="field" style="margin:0;min-width:200px">Value at<select id="valSrc">${VAL_SRC.map(([id,l])=>`<option value="${id}" ${id===src?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
     </div>
@@ -1751,6 +1932,7 @@ function renderBinderValue(){
     ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};const im=printInfo[prKey(e)]?.sm||c.sm;return`<li ${e.from?`data-card="${esc(e.name)}"`:`data-entry="${e.i}"`}>${im?`<img src="${url(im)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${detailTag(e)?' · '+esc(detailTag(e)):''}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
     <div class="row" style="margin-top:14px">${btn(binValBusy?'Calculating…':'Refresh prices',true)}</div><div id="valProg"></div>
     <p class="meta" style="margin:10px 0 0">Each card is valued as you recorded it: its printing (or the cheapest printing if you didn't pick one), foil, condition and language. Stores use their own price for that condition; TCGplayer and Cardmarket are adjusted by your condition discounts (Decks → Settings) and are mostly English prices. These are what cards sell for, not what a store would pay you.</p>`;
+  if(box.dataset.v!==String(V2.totals[src])){box.dataset.v=String(V2.totals[src]);countUp(box)}
 }
 
 function renderBinderGrid(){
@@ -1793,6 +1975,8 @@ function route(keep){
   document.body.dataset.view=view;
   $('#viewSearch').hidden=view!=='search';V.hidden=view!=='decks';B.hidden=view!=='binder';
   for(const[id,v]of[['tabSearch','search'],['tabDecks','decks'],['tabBinder','binder']]){const t=$('#'+id);if(v===view)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
+  moveInd();
+  if(!keep)enter(view==='search'?$('#viewSearch'):view==='decks'?V:B);
   if(view==='binder'){viewBinder();if(!keep)window.scrollTo(0,0);return}
   if(view==='search'){if(state.cards.length)render();return}
   if(h==='decks')viewDeckList();
