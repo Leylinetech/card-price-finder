@@ -781,6 +781,7 @@ function viewDeck(id,autoPrice){
     <div class="tabs2">
       <div class="seg" role="group" aria-label="Deck view"><button type="button" data-tab="cards" aria-pressed="${deckTab==='cards'}">Cards</button><button type="button" data-tab="prices" aria-pressed="${deckTab==='prices'}">Prices</button></div>
       <div class="seg" role="group" aria-label="Card layout" id="layoutSeg" ${deckTab==='cards'?'':'hidden'}><button type="button" data-lay="visual" aria-pressed="${cardLayout()==='visual'}">Images</button><button type="button" data-lay="list" aria-pressed="${cardLayout()==='list'}">List</button></div>
+      <label id="everyLbl" style="display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:42px" ${deckTab==='cards'&&cardLayout()==='visual'?'':'hidden'}><input type="checkbox" id="deckEvery" ${store.get('cpf.deckEvery',false)?'checked':''}> Show every copy</label>
     </div>
     <div id="cardPane" ${deckTab==='cards'?'':'hidden'}></div>
     <div id="pricePane" ${deckTab==='prices'?'':'hidden'}>
@@ -805,14 +806,16 @@ function viewDeck(id,autoPrice){
   V.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
     deckTab=b.dataset.tab;
     V.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-    $('#cardPane').hidden=deckTab!=='cards';$('#pricePane').hidden=deckTab!=='prices';$('#layoutSeg').hidden=deckTab!=='cards';
+    $('#cardPane').hidden=deckTab!=='cards';$('#pricePane').hidden=deckTab!=='prices';$('#layoutSeg').hidden=deckTab!=='cards';$('#everyLbl').hidden=deckTab!=='cards'||cardLayout()!=='visual';
     if(deckTab==='cards')renderCards(d);
   }));
   V.querySelectorAll('[data-lay]').forEach(b=>b.addEventListener('click',()=>{
     store.set('cpf.layout',b.dataset.lay);
     V.querySelectorAll('[data-lay]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    $('#everyLbl').hidden=b.dataset.lay!=='visual';
     renderCards(d);
   }));
+  $('#deckEvery').addEventListener('change',e=>{store.set('cpf.deckEvery',e.target.checked);renderCards(d)});
   $('#cardPane').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
   renderCards(d);
   loadCardInfo(d.cards.map(c=>c.name)).then(changed=>{if(changed&&$('#cardPane')&&location.hash==='#deck-'+d.id)renderCards(d)});
@@ -832,6 +835,7 @@ function renderCards(d){
   const pane=$('#cardPane');if(!pane)return;
   const own=d.status==='owned'?new Map():ownedIndex(d.id);
   const lay=cardLayout();
+  const every=store.get('cpf.deckEvery',false);
   const prices=deckPrices[d.id];
   const cheapest=c=>{const p=prices?.[norm(c.name)+'|'+(c.foil?1:0)];if(!p)return null;const v=Object.values(p).map(x=>x?.cad).filter(x=>x!=null);return v.length?Math.min(...v):null};
   const HEAD={Creature:'Creatures',Planeswalker:'Planeswalkers',Battle:'Battles',Instant:'Instants',Sorcery:'Sorceries',Artifact:'Artifacts',Enchantment:'Enchantments',Land:'Lands',Other:'Other',Loading:'Loading cards','Not found':'Not found on Scryfall'};
@@ -854,7 +858,12 @@ function renderCards(d){
   if(lay==='visual'){
     pane.innerHTML=intro+`<div class="vcols">${groups.map(g=>`<section class="vcol"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="vstack">${g.cards.map(c=>{
       const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));
-      return`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.qty+' × '+c.name)}">${ci?.img?`<img loading="lazy" src="${url(ci.img)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`}<span class="bd"><span class="q">${c.qty}</span>${c.foil?'<span class="f">FOIL</span>':''}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`}).join('')}</div></section>`).join('')}</div>`;
+      const img=ci?.img?`<img loading="lazy" src="${url(ci.img)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`;
+      const foil=c.foil?'<span class="f">FOIL</span>':'';
+      if(!every)return`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.qty+' × '+c.name)}">${img}<span class="bd"><span class="q">${c.qty}</span>${foil}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`;
+      // one image per copy; the "Own" tag marks as many copies as you already own
+      return Array.from({length:c.qty},(_,k)=>`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.name+', copy '+(k+1)+' of '+c.qty)}">${img}<span class="bd"><span style="margin-right:auto"></span>${foil}${o&&k<o.qty?'<span class="o">Own</span>':''}</span></button>`).join('');
+    }).join('')}</div></section>`).join('')}</div>`;
     return;
   }
   pane.innerHTML=intro+groups.map(g=>`<section class="cgroup"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="lrows">${g.cards.map(c=>{
