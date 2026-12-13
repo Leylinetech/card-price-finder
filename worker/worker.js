@@ -12,7 +12,7 @@
 //   Recent tournament archetypes and decklists from TopDeck.gg. Needs a secret named TOPDECK_KEY.
 
 // Bump when the app needs new relay features; the app warns when the deployed relay is older.
-const RELAY_VERSION = 5;
+const RELAY_VERSION = 6;
 
 const STORES = {
   '401': { host: 'https://store.401games.ca', name: '401 Games' },
