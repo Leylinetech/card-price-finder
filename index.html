@@ -423,6 +423,8 @@ main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-chil
 
 /* dialog: pop on desktop, bottom sheet on phones */
 dialog{border-radius:24px;box-shadow:0 40px 80px -20px rgb(0 0 0/.6)}
+dialog{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 dialog[open]{animation:pop .3s var(--ease)}
 dialog::backdrop{background:rgb(10 6 8/.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:fade .3s}
 .dl img{box-shadow:0 18px 36px -14px rgb(0 0 0/.6);transition:transform .25s var(--ease)}
@@ -2193,6 +2195,13 @@ $('#grid').addEventListener('click',e=>{
 function fillAddTarget(){const el=$('#addTarget');if(el)el.innerHTML=targetOptions(addTarget())}
 $('#addTarget').addEventListener('change',e=>{store.set('cpf.addTo',e.target.value);if(state.cards.length)render()});
 $('#close').addEventListener('click',()=>$('#dlg').close());
+/* while a card is open, the page behind it is frozen: no scrolling, no taps */
+{let lockY=0;
+ new MutationObserver(()=>{
+  const open=$('#dlg').hasAttribute('open'),b=document.body;
+  if(open&&!b.classList.contains('locked')){lockY=window.scrollY;b.style.top=-lockY+'px';b.classList.add('locked')}
+  else if(!open&&b.classList.contains('locked')){b.classList.remove('locked');b.style.top='';window.scrollTo(0,lockY)}
+ }).observe($('#dlg'),{attributes:true,attributeFilter:['open']});}
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 
 $('#sort').value=state.sort;
