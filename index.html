@@ -396,6 +396,14 @@ main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-chil
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(7){animation-delay:.24s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(8){animation-delay:.28s}
 main.enter :is(.grid>.card,.decklist>.dcard,.bgrid>.vcard,.vcol,.panel):nth-child(n+9){animation-delay:.32s}
+.dl img.sw{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;cursor:grab}
+.dl img.sw.drag{transition:none;cursor:grabbing}
+@keyframes inL{from{opacity:0;transform:translateX(60%) rotate(6deg)}}
+@keyframes inR{from{opacity:0;transform:translateX(-60%) rotate(-6deg)}}
+@keyframes inU{from{opacity:0;transform:translateY(40%) scale(.92)}}
+@keyframes inD{from{opacity:0;transform:translateY(-40%) scale(.92)}}
+.dl img.in-left{animation:inL .35s var(--ease)}.dl img.in-right{animation:inR .35s var(--ease)}.dl img.in-up{animation:inU .35s var(--ease)}.dl img.in-down{animation:inD .35s var(--ease)}
+.swhint{text-align:center;margin-top:8px;font-size:12.5px}
 .mlist{animation:rise .35s var(--ease) backwards;margin-top:4px}
 .mlist .cgroup{margin:14px 0 4px}.mlist .cgroup h3{font-size:16px;margin-bottom:4px}
 .picked{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:6px 10px 6px 6px;margin-bottom:12px;animation:pop .25s var(--ease)}
@@ -469,7 +477,7 @@ function countUp(root){
 }
 /* the large card in a dialog tilts toward the pointer */
 document.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse'||calm())return;
+  if(e.pointerType!=='mouse'||calm()||e.buttons)return;
   const im=e.target.closest?.('.dl img');
   for(const x of document.querySelectorAll('.dl img'))if(x!==im)x.style.transform='';
   if(!im)return;
@@ -568,7 +576,7 @@ async function openDeckCard(name){
   if(!c){toast('Could not load this card');return}
   const n=normMagic(c);n.setCode='';n.main=n.prices[0]?toCad(n.prices[0].val,n.prices[0].cur):null;
   document.getElementById('toast').hidden=true;
-  openCard(n);
+  dlgNav=null;openCard(n);
 }
 
 /* ---- single-card search (Search tab) ---- */
@@ -1072,8 +1080,32 @@ function tile(c,i,own){
     </div></article>`;
 }
 let dlgCard=null;
-function openCard(c){
+/* Swipe the big card (or use arrow keys): left/right = next/previous card, up/down = next/previous printing.
+   Whoever opens the dialog sets dlgNav = {left,right,up,down}. */
+let dlgNav=null;
+const SWHINT='<div class="swhint meta">Swipe the card: ← → next card · ↑ ↓ printing</div>';
+{let sx=0,sy=0,im=null;
+ const body=document.getElementById('dlgBody');
+ body.addEventListener('pointerdown',e=>{const t=e.target.closest('.dl img.sw');if(!t||!dlgNav)return;im=t;sx=e.clientX;sy=e.clientY;im.classList.add('drag');try{im.setPointerCapture(e.pointerId)}catch{}});
+ body.addEventListener('pointermove',e=>{if(!im)return;const dx=e.clientX-sx,dy=e.clientY-sy;const h=Math.abs(dx)>Math.abs(dy);im.style.transform=h?`translateX(${dx}px) rotate(${dx/22}deg)`:`translateY(${dy}px) scale(${1-Math.min(.1,Math.abs(dy)/900)})`});
+ const end=e=>{if(!im)return;const dx=e.clientX-sx,dy=e.clientY-sy,t=im;im=null;t.classList.remove('drag');t.style.transform='';
+   if(e.type==='pointercancel'||Math.max(Math.abs(dx),Math.abs(dy))<45)return;
+   const dir=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');dlgNav?.[dir]?.()};
+ body.addEventListener('pointerup',end);body.addEventListener('pointercancel',end);
+ body.addEventListener('dragstart',e=>{if(e.target.closest?.('.dl img.sw'))e.preventDefault()});
+ document.getElementById('dlg').addEventListener('keydown',e=>{
+   if(!dlgNav||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+   const k={ArrowLeft:'right',ArrowRight:'left',ArrowUp:'down',ArrowDown:'up'}[e.key];
+   if(k&&dlgNav[k]){e.preventDefault();dlgNav[k]()}});
+ document.getElementById('dlg').addEventListener('close',()=>{dlgNav=null});
+}
+function openCard(c,idx,anim){
   dlgCard=c;
+  const view=state.view;
+  if(idx>=0&&view?.[idx]===c&&view.length>1){
+    const step=(d,same)=>{for(let k=1;k<view.length;k++){const j=(idx+d*k+view.length*k)%view.length;if(!same||nameKey(view[j].name)===nameKey(c.name)){if(j!==idx)openCard(view[j],j,d>0?(same?'in-up':'in-left'):(same?'in-down':'in-right'));return}}};
+    dlgNav={left:()=>step(1),right:()=>step(-1),up:()=>step(1,true),down:()=>step(-1,true)};
+  }else dlgNav=null;
   const hasRange=c.prices.some(p=>p.detail);
   const rows=c.prices.map(p=>{
     const d=p.detail;
@@ -1083,7 +1115,7 @@ function openCard(c){
   const o=ownedIndex().get(nameKey(c.name));
   const myDecks=realDecks();
   $('#dlgBody').innerHTML=`<div class="dl">
-    <div>${c.imgL?`<img src="${url(c.imgL)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</div>
+    <div>${c.imgL?`<img class="sw ${anim||''}" draggable="false" src="${url(c.imgL)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}${dlgNav?SWHINT:''}</div>
     <div>
       <h2>${esc(c.name)}</h2>
       <p class="meta">${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}${c.released?' · released '+esc(c.released):''}</p>
@@ -1748,6 +1780,7 @@ function makePrintPicker(el,onChange){
       list=got;render();return list;
     },
     reset(){name='';value='';list=[];open=false;render()},
+    set(k){value=k;open=false;render();onChange?.(value,list.find(p=>keyOf(p)===value)||null)},
   };
 }
 // close an open printing list when tapping elsewhere
@@ -1947,13 +1980,19 @@ function viewBinder(){
 /* Edit one card in the binder or a deck: printing, foil, copies (binder: condition, language; deck: main/sideboard).
    With several copies, the changes can go to all of them or to just one copy. */
 function openEntry(i){openCardEditor(deckById(BINDER_ID),i)}
-function openCardEditor(deck,i){
+let edNav=null;// {deck, order:[card objects in on-screen order], pos}
+function openCardEditor(deck,i,keepNav,anim){
   const c=deck?.cards[i];if(!c)return;
   const isBinder=deck.id===BINDER_ID;
+  if(!keepNav||!edNav||edNav.deck!==deck){
+    const idxs=[...new Set([...document.querySelectorAll(isBinder?'#binGrid [data-entry]':'#drawPane:not([hidden]) [data-di],#cardPane:not([hidden]) [data-di]')].map(x=>+(isBinder?x.dataset.entry:x.dataset.di)))];
+    const order=idxs.map(k=>deck.cards[k]).filter(Boolean);
+    edNav={deck,order:order.includes(c)?order:[c],pos:Math.max(0,order.indexOf(c))};
+  }
   const pi=printInfo[prKey(c)],ci=cardInfo[nameKey(c.name)]||{};
   const where=isBinder?'In your binder':`In ${deck.name} · ${c.board==='side'?'sideboard':c.board==='maybe'?'maybeboard':'main deck'}`;
   $('#dlgBody').innerHTML=`<div class="dl">
-    <div><img id="enImg" src="${url(pi?.img||ci.img||'')}" alt="${esc(c.name)} card" ${pi?.img||ci.img?'':'hidden'}></div>
+    <div><img id="enImg" class="sw ${anim||''}" draggable="false" src="${url(pi?.img||ci.img||'')}" alt="${esc(c.name)} card" ${pi?.img||ci.img?'':'hidden'}>${SWHINT}</div>
     <div>
       <h2>${esc(c.name)}</h2>
       <p class="meta">${esc(where)} · ${c.qty} ${c.qty===1?'copy':'copies'}${detailTag(c)?' · '+esc(detailTag(c)):''}${c.foil?' · Foil':''}</p>
@@ -2014,20 +2053,21 @@ function openCardEditor(deck,i){
   picker.load(c.name,prKey(c));
   ['enCond','enLang','enFoil'].forEach(id=>$('#'+id)?.addEventListener('change',showPrices));
   showPrices();
-  const done=msg=>{
-    deck.updated=Date.now();saveDecks();$('#dlg').close();toast(msg);
+  const refresh=()=>{
+    deck.updated=Date.now();saveDecks();
     if(isBinder){renderBinderGrid();if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue()}
     else{delete deckPrices[deck.id];if(location.hash==='#deck-'+deck.id)viewDeck(deck.id)}
   };
+  const done=msg=>{refresh();$('#dlg').close();toast(msg)};
   $('#enDel').onclick=()=>{
     if(scope==='one'&&c.qty>1){c.qty--;done(`Removed 1 ${c.name}`)}
     else{deck.cards.splice(i,1);done(`Removed ${c.name}`)}
   };
   $('#enMore').onclick=()=>openDeckCard(c.name);
-  $('#enSave').onclick=()=>{
-    const e=current();
+  // apply the form to the deck/binder; returns the message and the entry that now holds these details
+  const applySave=()=>{
+    const e=current();let msg='Saved';
     if(scope==='one'){
-      // split one copy off with the new details
       c.qty--;
       const j=deck.cards.findIndex(x=>x!==c&&same(x,e));
       if(j>=0)deck.cards[j].qty=Math.min(999,deck.cards[j].qty+1);else deck.cards.splice(i+1,0,e);
@@ -2038,10 +2078,34 @@ function openCardEditor(deck,i){
       deck.cards[i]=e;
       for(const{d:od,y}of share){if(e.set){y.set=e.set;y.cn=e.cn}else{delete y.set;delete y.cn}od.updated=Date.now();delete deckPrices[od.id]}
       for(const od of new Set([deck,...share.map(x=>x.d)]))mergeDupes(od);
-      if(share.length){done(`Saved. Printing updated in ${new Set(share.map(x=>x.d.id)).size} other place${new Set(share.map(x=>x.d.id)).size===1?'':'s'}`);return}
+      const n=new Set(share.map(x=>x.d.id)).size;
+      if(n)msg=`Saved. Printing updated in ${n} other place${n===1?'':'s'}`;
     }
-    done('Saved');
+    return{msg,entry:deck.cards.find(x=>same(x,e))||null};
   };
+  $('#enSave').onclick=()=>done(applySave().msg);
+  // swipes: changes are saved as you go, so nothing is lost when you move on
+  const dirty=()=>{const e=current();return!(sameEntry(e,c)&&e.board===c.board&&(scope==='one'||e.qty===c.qty))};
+  const go=dir=>{
+    const nav=edNav;if(!nav||nav.order.length<2)return;
+    if(dirty()){const r=applySave();if(r.entry)nav.order[nav.pos]=r.entry;refresh()}
+    for(let k=1;k<=nav.order.length;k++){
+      const pos=(nav.pos+dir*k+nav.order.length*k)%nav.order.length,idx=deck.cards.indexOf(nav.order[pos]);
+      if(idx>=0&&pos!==nav.pos){nav.pos=pos;openCardEditor(deck,idx,true,dir>0?'in-left':'in-right');return}
+    }
+  };
+  const stepPrint=dir=>{
+    const keys=['',...picker.list.map(p=>p.set+'/'+p.cn)];if(keys.length<2)return;
+    const at=Math.max(0,keys.indexOf(pp));
+    picker.set(keys[(at+dir+keys.length)%keys.length]);
+    const r=applySave();refresh();
+    if(!r.entry){$('#dlg').close();return}
+    if(edNav)edNav.order[edNav.pos]=r.entry;
+    const p=picker.list.find(x=>x.set+'/'+x.cn===pp);
+    toast(p?`${p.setName} #${p.cn}`:'Any printing');
+    openCardEditor(deck,deck.cards.indexOf(r.entry),true,dir>0?'in-up':'in-down');
+  };
+  dlgNav={left:()=>go(1),right:()=>go(-1),up:()=>stepPrint(1),down:()=>stepPrint(-1)};
 }
 
 function binderEntries(withDecks){
@@ -2190,7 +2254,7 @@ $('#grid').addEventListener('click',e=>{
     toast(+st.dataset.step>0?`Added to ${targetName(tgt)}: ${c.name} (${String(c.setCode).toUpperCase()} #${c.number}) × ${q}`:`Removed one from ${targetName(tgt)}`);
     return;
   }
-  const b=e.target.closest('button.art');if(b&&state.view)openCard(state.view[+b.dataset.i]);
+  const b=e.target.closest('button.art');if(b&&state.view)openCard(state.view[+b.dataset.i],+b.dataset.i);
 });
 function fillAddTarget(){const el=$('#addTarget');if(el)el.innerHTML=targetOptions(addTarget())}
 $('#addTarget').addEventListener('change',e=>{store.set('cpf.addTo',e.target.value);if(state.cards.length)render()});
