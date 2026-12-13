@@ -215,6 +215,10 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 .bgrid .vcard .bd{top:4%}
 #drawPane .vcard .bd{top:auto;bottom:5%}
 .vcard .dk{position:absolute;left:4%;right:4%;bottom:4%;background:rgb(0 0 0/.72);color:#fff;font-size:10.5px;font-weight:700;border-radius:5px;padding:2px 5px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.vcard .pv{position:absolute;left:4%;bottom:4%;background:rgb(0 0 0/.75);color:#fff;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;pointer-events:none}
+.topv{list-style:none;padding:0;margin:8px 0 0}
+.topv li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;cursor:pointer}
+.topv img{width:34px;border-radius:2px;display:block}
 .binrow{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;background:var(--chip);border-radius:12px;font-weight:600;flex-wrap:wrap}
 .binrow button{width:44px;height:44px;border:0;border-radius:10px;background:var(--panel);font-size:22px;font-weight:700;cursor:pointer}
 .binrow b{font-family:Rubik,Inter,sans-serif;font-size:22px;min-width:1.5em;text-align:center}
@@ -708,7 +712,7 @@ $('#dlgBody').addEventListener('click',e=>{
     $('#binQty').textContent=q;
     const o=ownedIndex().get(nameKey(dlgCard.name)),ob=$('#dlgBody .own');
     if(ob){ob.hidden=!o;ob.textContent=o?ownText(o):''}
-    if(location.hash==='#binder')renderBinderGrid();
+    if(location.hash==='#binder'){renderBinderGrid();renderBinderValue()}
     return;
   }
   if(e.target.id!=='addBtn'||!dlgCard)return;
@@ -1223,17 +1227,25 @@ function viewBinder(){
       </details>
       <p class="meta" style="margin:10px 0 0">Cards in decks you mark as owned already count as yours, so only add cards that aren't in those decks. Tap any card to change how many you have.</p>
     </form>
+    <div class="panel" id="binValue"></div>
     <div class="bctl">
       <input type="search" id="binQ" placeholder="Filter your binder" value="${esc(binFilter)}" aria-label="Filter binder">
       <select id="binSort" aria-label="Sort">
-        ${[['recent','Recently added'],['name','Name'],['type','Card type'],['mv','Mana value']].map(([v,l])=>`<option value="${v}" ${store.get('cpf.binSort','recent')===v?'selected':''}>${l}</option>`).join('')}
+        ${[['recent','Recently added'],['name','Name'],['type','Card type'],['mv','Mana value'],['value','Value (highest first)']].map(([v,l])=>`<option value="${v}" ${store.get('cpf.binSort','recent')===v?'selected':''}>${l}</option>`).join('')}
       </select>
       <label><input type="checkbox" id="binEvery" ${store.get('cpf.binEvery',false)?'checked':''}> Show every copy</label>
       <label><input type="checkbox" id="binDecks" ${store.get('cpf.binDecks',false)?'checked':''}> Include cards in owned decks</label>
     </div>
     <div id="binGrid"></div>`;
+  hydrateBinPrices();
+  renderBinderValue();
   renderBinderGrid();
-  loadCardInfo(binderEntries(true).map(e=>e.name)).then(ch=>{if(ch&&location.hash==='#binder')renderBinderGrid()});
+  loadCardInfo(binderEntries(true).map(e=>e.name)).then(ch=>{if(ch&&location.hash==='#binder'){renderBinderGrid();renderBinderValue()}});
+  $('#binValue').addEventListener('click',e=>{
+    if(e.target.closest('#valBtn'))calcBinderValue(!!e.target.closest('#valBtn').dataset.refresh);
+    const li=e.target.closest('[data-card]');if(li)openDeckCard(li.dataset.card);
+  });
+  $('#binValue').addEventListener('change',e=>{if(e.target.id==='valSrc'){store.set('cpf.valSrc',e.target.value);renderBinderValue();renderBinderGrid()}});
 
   let acT;
   $('#binName').addEventListener('input',e=>{
@@ -1252,6 +1264,7 @@ function viewBinder(){
     toast(`${exact}: you now have ${q}${foil?' foil':''} in your binder`);
     $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;
     renderBinderGrid();
+    if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
   });
   $('#binListAdd').addEventListener('click',()=>{
     const cards=parseList($('#binList').value,'mtg');
@@ -1262,6 +1275,7 @@ function viewBinder(){
     toast(`Added ${n} card${n===1?'':'s'} to your binder`);
     $('#binList').value='';
     renderBinderGrid();
+    if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
     loadCardInfo(cards.map(c=>c.name)).then(ch=>{
       if(location.hash!=='#binder')return;
       if(ch)renderBinderGrid();
@@ -1272,7 +1286,7 @@ function viewBinder(){
   $('#binQ').addEventListener('input',e=>{binFilter=e.target.value;renderBinderGrid()});
   $('#binSort').addEventListener('change',e=>{store.set('cpf.binSort',e.target.value);renderBinderGrid()});
   $('#binEvery').addEventListener('change',e=>{store.set('cpf.binEvery',e.target.checked);renderBinderGrid()});
-  $('#binDecks').addEventListener('change',e=>{store.set('cpf.binDecks',e.target.checked);renderBinderGrid();loadCardInfo(binderEntries(true).map(x=>x.name)).then(ch=>{if(ch)renderBinderGrid()})});
+  $('#binDecks').addEventListener('change',e=>{store.set('cpf.binDecks',e.target.checked);hydrateBinPrices();renderBinderValue();renderBinderGrid();loadCardInfo(binderEntries(true).map(x=>x.name)).then(ch=>{if(ch)renderBinderGrid()})});
   $('#binGrid').addEventListener('click',e=>{const b=e.target.closest('[data-card]');if(b)openDeckCard(b.dataset.card)});
 }
 function binderEntries(withDecks){
@@ -1280,6 +1294,74 @@ function binderEntries(withDecks){
   if(withDecks)for(const d of realDecks()){if(d.status!=='owned')continue;for(const c of d.cards)if(c.board!=='maybe')list.push({name:c.name,qty:c.qty,foil:!!c.foil,from:d.name,i:-1})}
   return list;
 }
+/* ---- binder value: every card priced with the same sources as decks, cheapest printing, in CAD ---- */
+const VAL_SRC=[['tcg','TCGplayer (US market)'],['cm','Cardmarket (EU trend)'],['401','401 Games'],['f2f','Face to Face']];
+let binPrices={},binValRun=0,binValBusy=false;
+const pkey=e=>norm(e.name)+'|'+(e.foil?1:0);
+const valSrc=()=>store.get('cpf.valSrc','tcg');
+const unitValue=(e,src=valSrc())=>binPrices[pkey(e)]?.[src]?.cad??null;
+function hydrateBinPrices(){
+  const cond=settings.cond,now=Date.now();
+  for(const e of binderEntries(store.get('cpf.binDecks',false))){
+    const k=pcKey('mtg',e,cond);
+    if(!binPrices[pkey(e)]&&priceCache[k]&&now-priceCache[k].t<PC_TTL)binPrices[pkey(e)]=priceCache[k].r;
+  }
+}
+async function calcBinderValue(force){
+  const my=++binValRun;binValBusy=true;
+  const uniq=new Map();
+  for(const e of binderEntries(store.get('cpf.binDecks',false)))if(!uniq.has(pkey(e)))uniq.set(pkey(e),{name:e.name,foil:e.foil});
+  const items=[...uniq.entries()];let done=0;
+  const tick=()=>{const t=$('#valProg');if(t)t.innerHTML=`<div class="prog"><i style="width:${items.length?done/items.length*100:100}%"></i></div><div class="meta">Pricing ${done} of ${items.length} cards…</div>`};
+  renderBinderValue();tick();
+  await runPool(items,4,async([k,c])=>{const r=await priceCard('mtg',c,settings.cond,force);if(my!==binValRun)return;binPrices[k]=r;done++;tick()});
+  if(my!==binValRun)return;
+  binValBusy=false;
+  const sum=valueTotals();store.set('cpf.binVal',{t:Date.now(),withDecks:store.get('cpf.binDecks',false),totals:sum.totals});
+  if(location.hash==='#binder'){renderBinderValue();renderBinderGrid()}
+}
+function valueTotals(){
+  const entries=binderEntries(store.get('cpf.binDecks',false));
+  const totals={},missing={};let priced=0,copies=0;
+  for(const[id]of VAL_SRC){totals[id]=0;missing[id]=0}
+  for(const e of entries){
+    copies+=e.qty;if(binPrices[pkey(e)])priced+=e.qty;
+    for(const[id]of VAL_SRC){const u=unitValue(e,id);if(u!=null)totals[id]+=u*e.qty;else missing[id]+=e.qty}
+  }
+  return{entries,totals,missing,priced,copies};
+}
+function renderBinderValue(){
+  const box=$('#binValue');if(!box)return;
+  const withDecks=store.get('cpf.binDecks',false);
+  const V2=valueTotals(),src=valSrc();
+  const scope=withDecks?'binder and owned decks':'binder';
+  if(!V2.copies){box.hidden=true;return}
+  box.hidden=false;
+  const btn=(label,refresh)=>`<button class="btn gold" type="button" id="valBtn" ${refresh?'data-refresh="1"':''} ${binValBusy?'disabled':''}>${label}</button>`;
+  if(!V2.priced){
+    const last=store.get('cpf.binVal',null);
+    box.innerHTML=`<h3>Collection value</h3><p class="meta">Prices every card in your ${scope} at TCGplayer, Cardmarket, 401 Games and Face to Face, in Canadian dollars.</p>
+      ${last?`<p class="meta" style="color:var(--ink)">Last time (${new Date(last.t).toLocaleDateString('en-CA',{month:'short',day:'numeric'})}): <b>${fmt(last.totals[src]??last.totals.tcg)}</b> at ${esc(Object.fromEntries(VAL_SRC)[src])}</p>`:''}
+      <div class="row">${btn(binValBusy?'Calculating…':'Calculate value')}</div><div id="valProg"></div>`;
+    return;
+  }
+  const max=Math.max(...VAL_SRC.map(([id])=>V2.totals[id]),1);
+  const top=V2.entries.map(e=>({e,u:unitValue(e,src)})).filter(x=>x.u!=null).sort((a,b)=>b.u*b.e.qty-a.u*a.e.qty).slice(0,10);
+  const relayOff=!settings.relay;
+  box.innerHTML=`
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div><h3 style="margin:0">Collection value</h3>
+        <div style="font-family:Rubik,Inter,sans-serif;font-size:clamp(30px,8vw,40px);font-weight:800;line-height:1.1;margin-top:6px">${fmt(V2.totals[src])}</div>
+        <div class="meta">${esc(scope)} · ${V2.copies} cards${V2.missing[src]?` · ${V2.missing[src]} without a price here`:''}</div></div>
+      <label class="field" style="margin:0;min-width:200px">Value at<select id="valSrc">${VAL_SRC.map(([id,l])=>`<option value="${id}" ${id===src?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    </div>
+    <div class="sum" style="margin-top:14px">${VAL_SRC.map(([id,l])=>`<div class="srow ${id===src?'best':''}"><div class="nm">${esc(l)}</div><div class="bar2"><i style="width:${V2.totals[id]?Math.max(2,V2.totals[id]/max*100):0}%"></i></div><b>${V2.totals[id]?fmt(V2.totals[id]):'—'}</b>
+      <div class="miss">${(id==='401'||id==='f2f')&&relayOff?'Needs the price relay (Decks → Settings)':V2.missing[id]?`${V2.missing[id]} card${V2.missing[id]>1?'s':''} not priced or out of stock`:'Every card priced'}</div></div>`).join('')}</div>
+    ${top.length?`<h3 style="margin-top:18px;font-size:17px">Most valuable</h3><ul class="topv">${top.map(({e,u})=>{const c=cardInfo[nameKey(e.name)]||{};return`<li data-card="${esc(e.name)}">${c.sm?`<img src="${url(c.sm)}" alt="">`:'<span></span>'}<span><b>${esc(e.name)}</b>${e.foil?' <span class="tag">Foil</span>':''}<br><span class="meta">${e.qty} × ${fmt(u)}${e.from?' · in '+esc(e.from):''}</span></span><b>${fmt(u*e.qty)}</b></li>`}).join('')}</ul>`:''}
+    <div class="row" style="margin-top:14px">${btn(binValBusy?'Calculating…':'Refresh prices',true)}</div><div id="valProg"></div>
+    <p class="meta" style="margin:10px 0 0">Each card is valued at its cheapest printing (foils as foils), ${settings.cond==='nm'?'Near Mint':'any condition'} for the stores. Market prices are what cards sell for, not what a store would pay you for them.</p>`;
+}
+
 function renderBinderGrid(){
   const grid=$('#binGrid');if(!grid)return;
   const withDecks=store.get('cpf.binDecks',false),every=store.get('cpf.binEvery',false),sort=store.get('cpf.binSort','recent');
@@ -1294,6 +1376,7 @@ function renderBinderGrid(){
   if(sort==='recent')list.sort((a,b)=>(b.i-a.i)||byName(a,b));
   else if(sort==='name')list.sort(byName);
   else if(sort==='type')list.sort((a,b)=>(TYPES.indexOf(typeOf(ci(a).type))-TYPES.indexOf(typeOf(ci(b).type)))||((ci(a).cmc??99)-(ci(b).cmc??99))||byName(a,b));
+  else if(sort==='value')list.sort((a,b)=>((unitValue(b)??-1)-(unitValue(a)??-1))||byName(a,b));
   else list.sort((a,b)=>((ci(a).cmc??99)-(ci(b).cmc??99))||byName(a,b));
   if(!list.length){
     grid.innerHTML=binFilter?`<div class="empty">No cards in your binder match “${esc(binFilter)}”.</div>`
@@ -1301,7 +1384,7 @@ function renderBinderGrid(){
     return;
   }
   const MAX=1500;let shown=0,html='';
-  const tile=(e,badge)=>{const c=ci(e);return`<button class="vcard" type="button" data-card="${esc(e.name)}" aria-label="${esc(e.qty+' × '+e.name+(e.from?' in '+e.from:''))}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${e.foil?'<span class="f">FOIL</span>':''}</span>${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
+  const tile=(e,badge)=>{const c=ci(e);return`<button class="vcard" type="button" data-card="${esc(e.name)}" aria-label="${esc(e.qty+' × '+e.name+(e.from?' in '+e.from:''))}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="">`:`<div class="ph">${esc(e.name)}</div>`}<span class="bd">${badge?`<span class="q">${e.qty}</span>`:'<span style="margin-right:auto"></span>'}${e.foil?'<span class="f">FOIL</span>':''}</span>${unitValue(e)!=null?`<span class="pv" style="${e.from?'bottom:15%':''}">${fmt(unitValue(e))}</span>`:''}${e.from?`<span class="dk">In ${esc(e.from)}</span>`:''}</button>`};
   for(const e of list){
     if(shown>=MAX)break;
     if(every){for(let k=0;k<e.qty&&shown<MAX;k++,shown++)html+=tile(e,false)}
