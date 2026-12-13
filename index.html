@@ -130,6 +130,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .status{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px}
 .status.owned{background:light-dark(#d9f2e3,#123522);color:var(--good)}
 .status.planning{background:var(--chip);color:var(--mute)}
+.status.fmt{background:light-dark(#e4ecff,#1c2740);color:light-dark(#1d3f99,#a9c1ff)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
 .panel h3{font-size:19px;margin-bottom:8px}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-weight:600;font-size:14px}
@@ -293,13 +294,30 @@ const TYPES=['Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','
 // artifact lands count as lands, artifact creatures as creatures
 const TYPE_PRIORITY=['Land','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment'];
 const typeOf=t=>{const f=String(t||'').split(' // ')[0].split(' — ')[0];return TYPE_PRIORITY.find(x=>f.includes(x))||'Other'};
+const FORMATS=[['standard','Standard'],['pioneer','Pioneer'],['modern','Modern'],['legacy','Legacy'],['vintage','Vintage'],['pauper','Pauper'],['commander','Commander'],['premodern','Premodern'],['other','Casual / other']];
+const FNAME=Object.fromEntries(FORMATS);
+const LEGAL_KEYS=FORMATS.map(f=>f[0]).filter(f=>f!=='other');
 function infoFromCard(c){
   const im=c.image_uris||c.card_faces?.[0]?.image_uris||{};
-  return{n:c.name,img:im.normal||im.small||'',sm:im.small||im.normal||'',type:c.type_line||c.card_faces?.[0]?.type_line||'',cmc:c.cmc??0,t:Date.now()};
+  const lg={};for(const k of LEGAL_KEYS)if(c.legalities?.[k])lg[k]=c.legalities[k];
+  return{n:c.name,img:im.normal||im.small||'',sm:im.small||im.normal||'',type:c.type_line||c.card_faces?.[0]?.type_line||'',cmc:c.cmc??0,lg,t:Date.now()};
+}
+/* cards in a deck that its format doesn't allow (banned, not legal, or too many of a restricted card) */
+function illegalCards(d){
+  const f=d.format;if(!f||f==='other')return[];
+  const totals=new Map();
+  for(const c of d.cards)if(c.board!=='maybe')totals.set(nameKey(c.name),(totals.get(nameKey(c.name))||0)+c.qty);
+  const out=[];
+  for(const[k,q]of totals){
+    const st=cardInfo[k]?.lg?.[f];if(!st)continue;
+    if(st==='banned'||st==='not_legal')out.push({name:cardInfo[k].n,why:st==='banned'?'banned':'not legal'});
+    else if(st==='restricted'&&q>1)out.push({name:cardInfo[k].n,why:'restricted to 1'});
+  }
+  return out;
 }
 async function loadCardInfo(names){
   const now=Date.now();
-  const need=[...new Set(names.map(nameKey))].filter(k=>!cardInfo[k]||now-cardInfo[k].t>CI_TTL);
+  const need=[...new Set(names.map(nameKey))].filter(k=>!cardInfo[k]||now-cardInfo[k].t>CI_TTL||(!cardInfo[k].missing&&!cardInfo[k].lg));
   if(!need.length)return false;
   const byKey=new Map(names.map(n=>[nameKey(n),n]));
   for(let i=0;i<need.length;i+=75){
@@ -692,13 +710,15 @@ const deckTotals=store.get('cpf.totals',{});
 function viewDeckList(){
   const relayOk=!!settings.relay;
   V.innerHTML=`
-    <div class="dhead"><h2>Your decks</h2><a class="btn" href="#new">New deck</a></div>
+    <div class="dhead"><h2>Your decks</h2><div class="row"><a class="btn alt" href="#meta">Meta decks</a><a class="btn" href="#new">New deck</a></div></div>
+    ${(()=>{const fs=[...new Set(realDecks().map(d=>d.format||''))];if(fs.length<2)return'';const cur=store.get('cpf.deckFmt','');
+      return`<div class="chips" style="margin:0 0 12px"><button type="button" data-fmt="" ${!cur?'style="background:var(--ink);color:var(--bg)"':''}>All</button>${FORMATS.filter(([k])=>fs.includes(k)).map(([k,l])=>`<button type="button" data-fmt="${k}" ${cur===k?'style="background:var(--ink);color:var(--bg)"':''}>${esc(l)}</button>`).join('')}${fs.includes('')?`<button type="button" data-fmt="none" ${cur==='none'?'style="background:var(--ink);color:var(--bg)"':''}>No format</button>`:''}</div>`})()}
     ${relayOk?'':`<div class="panel" style="background:var(--warn);border-color:transparent"><b>401 Games and Face to Face prices are off.</b> They need the small price relay set up once. See Settings below. TCGplayer and Cardmarket prices work now.</div>`}
-    ${realDecks().length?`<div class="decklist">${realDecks().sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
+    ${realDecks().length?`<div class="decklist">${realDecks().filter(d=>{const cur=store.get('cpf.deckFmt','');return!cur||(cur==='none'?!d.format:d.format===cur)}).sort((a,b)=>(b.updated||0)-(a.updated||0)).map(d=>{
       const t=deckTotals[d.id];
       return`<a class="dcard" href="#deck-${esc(d.id)}">
         <h3>${esc(d.name)}</h3>
-        <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span></div>
+        <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''}</div>
         <div class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</div>
         ${t?`<div class="meta">Best price last check: <b style="color:var(--ink)">${fmt(t.total)}</b> (${esc(t.label)})</div>`:''}
       </a>`}).join('')}</div>`
@@ -738,6 +758,7 @@ function viewEditor(id){
     <div class="dhead"><h2>${d?'Edit deck':'New deck'}</h2><a class="btn alt" href="${d?'#deck-'+esc(d.id):'#decks'}">Cancel</a></div>
     <form class="panel" id="edForm">
       <label class="field">Deck name<input id="edName" required maxlength="80" value="${esc(d?.name||'')}" placeholder="e.g. Affinity"></label>
+      <label class="field">Format<select id="edFmt"><option value="">No format</option>${FORMATS.map(([k,l])=>`<option value="${k}" ${(d?d.format:store.get('cpf.lastFmt',''))===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <div class="row" style="margin-bottom:12px">
         <div class="seg" role="group" aria-label="Status"><button type="button" data-s="planning" aria-pressed="${(d?.status||'planning')==='planning'}">Planning to buy</button><button type="button" data-s="owned" aria-pressed="${d?.status==='owned'}">I own this deck</button></div>
       </div>
@@ -756,8 +777,10 @@ function viewEditor(id){
     const name=$('#edName').value.trim();
     if(!name){$('#edName').focus();return}
     if(!cards.length){$('#edPreview').textContent='Paste at least one card.';return}
-    if(d){Object.assign(d,{name,game:g,status:s,cards,updated:Date.now()})}
-    else decks.push({id:newId(),name,game:g,status:s,cards,created:Date.now(),updated:Date.now()});
+    const format=$('#edFmt').value;
+    store.set('cpf.lastFmt',format);
+    if(d){Object.assign(d,{name,game:g,status:s,format,cards,updated:Date.now()})}
+    else decks.push({id:newId(),name,game:g,status:s,format,cards,created:Date.now(),updated:Date.now()});
     saveDecks();
     location.hash='#deck-'+(d?d.id:decks[decks.length-1].id);
   });
@@ -769,6 +792,7 @@ let deckTab='cards';
 const cardLayout=()=>store.get('cpf.layout','visual');
 function viewDeck(id,autoPrice){
   if(id===BINDER_ID){location.hash='#binder';return}
+  if(pendingQuote===id){pendingQuote=null;autoPrice=true}
   const d=deckById(id);
   if(!d){location.hash='#decks';return}
   if(autoPrice)deckTab='prices';
@@ -776,7 +800,7 @@ function viewDeck(id,autoPrice){
   const owned=d.status==='owned';
   V.innerHTML=`
     <div class="dhead"><div><h2>${esc(d.name)}</h2>
-      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span> <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
+      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span>${d.format?` <span class="status fmt">${esc(FNAME[d.format]||d.format)}</span>`:''} <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
       <div class="row"><a class="btn alt" href="#decks">All decks</a><a class="btn alt" href="#edit-${esc(d.id)}">Edit</a></div></div>
     <div class="tabs2">
       <div class="seg" role="group" aria-label="Deck view"><button type="button" data-tab="cards" aria-pressed="${deckTab==='cards'}">Cards</button><button type="button" data-tab="prices" aria-pressed="${deckTab==='prices'}">Prices</button></div>
@@ -854,15 +878,18 @@ function renderCards(d){
   for(const g of groups)g.cards.sort((x,y)=>((cardInfo[nameKey(x.name)]?.cmc??99)-(cardInfo[nameKey(y.name)]?.cmc??99))||x.name.localeCompare(y.name));
   if(!groups.length){pane.innerHTML='<p class="meta">This deck has no cards yet. Tap Edit to add some.</p>';return}
   const n=cs=>cs.reduce((s,c)=>s+c.qty,0);
-  const intro=`<p class="meta" style="margin:12px 0 0">${countCards(d,'main')} cards in the main deck${countCards(d,'side')?` · ${countCards(d,'side')} in the sideboard`:''}. Tap a card to see it large with prices.</p>`;
+  const bad=illegalCards(d);
+  const legal=bad.length?`<div class="panel" style="background:light-dark(#fde8eb,#3a1218);border-color:transparent;margin-top:12px"><b>${bad.length} card${bad.length>1?'s':''} can't be played in ${esc(FNAME[d.format])}:</b> ${bad.map(b=>`${esc(b.name)} (${b.why})`).join(', ')}</div>`:'';
+  const intro=legal+`<p class="meta" style="margin:12px 0 0">${countCards(d,'main')} cards in the main deck${countCards(d,'side')?` · ${countCards(d,'side')} in the sideboard`:''}. Tap a card to see it large with prices.</p>`;
   if(lay==='visual'){
     pane.innerHTML=intro+`<div class="vcols">${groups.map(g=>`<section class="vcol"><h3>${esc(g.head)} <small>${n(g.cards)}</small></h3><div class="vstack">${g.cards.map(c=>{
       const ci=cardInfo[nameKey(c.name)];const o=own.get(nameKey(c.name));
       const img=ci?.img?`<img loading="lazy" src="${url(ci.img)}" alt="">`:`<div class="ph">${esc(c.name)}</div>`;
       const foil=c.foil?'<span class="f">FOIL</span>':'';
-      if(!every)return`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.qty+' × '+c.name)}">${img}<span class="bd"><span class="q">${c.qty}</span>${foil}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`;
+      const ill=bad.find(b=>nameKey(b.name)===nameKey(c.name))?'<span class="f" style="background:#b80f2a;color:#fff">NOT LEGAL</span>':'';
+      if(!every)return`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.qty+' × '+c.name)}">${img}<span class="bd"><span class="q">${c.qty}</span>${ill}${foil}${o?`<span class="o">Own ${o.qty}</span>`:''}</span></button>`;
       // one image per copy; the "Own" tag marks as many copies as you already own
-      return Array.from({length:c.qty},(_,k)=>`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.name+', copy '+(k+1)+' of '+c.qty)}">${img}<span class="bd"><span style="margin-right:auto"></span>${foil}${o&&k<o.qty?'<span class="o">Own</span>':''}</span></button>`).join('');
+      return Array.from({length:c.qty},(_,k)=>`<button class="vcard" type="button" data-card="${esc(c.name)}" aria-label="${esc(c.name+', copy '+(k+1)+' of '+c.qty)}">${img}<span class="bd"><span style="margin-right:auto"></span>${ill}${foil}${o&&k<o.qty?'<span class="o">Own</span>':''}</span></button>`).join('');
     }).join('')}</div></section>`).join('')}</div>`;
     return;
   }
@@ -963,6 +990,7 @@ function showResult(d){
     ${table}`;
 }
 V.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if(b)copy(b.dataset.copy)});
+V.addEventListener('click',e=>{const b=e.target.closest('[data-fmt]');if(b){store.set('cpf.deckFmt',b.dataset.fmt);viewDeckList()}});
 
 /* settings + backup events (delegated, since panels are re-rendered) */
 V.addEventListener('click',async e=>{
@@ -997,7 +1025,7 @@ V.addEventListener('change',async e=>{
       let n=0;
       for(const x of list){
         if(!x||!x.id||!x.name||!Array.isArray(x.cards))continue;
-        const clean={id:String(x.id),name:String(x.name).slice(0,80),game:'mtg',status:x.status==='owned'?'owned':'planning',
+        const clean={id:String(x.id),name:String(x.name).slice(0,80),game:'mtg',status:x.status==='owned'?'owned':'planning',format:FNAME[x.format]?x.format:'',
           cards:x.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name).slice(0,150),qty:Math.max(1,Math.min(999,parseInt(c.qty)||1)),foil:!!c.foil,board:['main','side','maybe'].includes(c.board)?c.board:'main'})),
           created:+x.created||Date.now(),updated:Math.max(+x.updated||0,Date.now())};
         const i=decks.findIndex(y=>y.id===clean.id);
@@ -1007,6 +1035,75 @@ V.addEventListener('change',async e=>{
     }catch{toast('That file is not a ManaLedger backup')}
   }
 });
+
+/* =================== meta decks =================== */
+const META_FMTS=['standard','pioneer','modern','legacy','vintage','pauper'];
+let pendingQuote=null;
+const metaMem={};
+async function fetchMeta(fmt,force){
+  const k='cpf.meta.'+fmt,c=store.get(k,null);
+  if(!force&&c&&Date.now()-c.t<6*3600e3)return c.d;
+  const r=await fetch(settings.relay+'/meta?'+new URLSearchParams({format:fmt}));
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(d.error||('Relay returned '+r.status));e.status=r.status;throw e}
+  store.set(k,{t:Date.now(),d});
+  return d;
+}
+async function viewMeta(fmt){
+  fmt=META_FMTS.includes(fmt)?fmt:store.get('cpf.metaFmt','modern');
+  store.set('cpf.metaFmt',fmt);
+  V.innerHTML=`
+    <div class="dhead"><div><h2>Meta decks</h2><p class="meta" style="margin:4px 0 0">The most played decks in recent tournaments. Pick one to see what it would cost you, minus the cards you already own.</p></div><a class="btn alt" href="#decks">My decks</a></div>
+    <div class="chips" style="margin:0 0 14px">${META_FMTS.map(f=>`<button type="button" data-mf="${f}" ${f===fmt?'style="background:var(--ink);color:var(--bg)"':''}>${esc(FNAME[f])}</button>`).join('')}</div>
+    <div id="metaBody"><p class="meta">Loading ${esc(FNAME[fmt])} tournament results…</p></div>
+    <p class="meta" style="margin-top:24px">Tournament data provided by <a href="https://topdeck.gg" target="_blank" rel="noopener">TopDeck.gg</a>.</p>`;
+  V.querySelectorAll('[data-mf]').forEach(b=>b.addEventListener('click',()=>{location.hash='#meta-'+b.dataset.mf}));
+  const body=$('#metaBody');
+  if(!settings.relay){body.innerHTML=`<div class="panel"><b>Meta decks come through your price relay.</b> Set it up first under Decks → Settings.</div>`;return}
+  let d;
+  try{d=await fetchMeta(fmt)}catch(e){
+    if(location.hash!=='#meta-'+fmt&&location.hash!=='#meta')return;
+    body.innerHTML=e.status===501
+      ?`<div class="panel"><h3>One more setup step</h3><p>Meta decks need a free TopDeck.gg API key on your relay. Create one at <a href="https://topdeck.gg/developers" target="_blank" rel="noopener">topdeck.gg/developers</a>, then add it to your Cloudflare Worker as a secret named <b>TOPDECK_KEY</b>. Steps are in the repo's worker/README.md.</p></div>`
+      :`<div class="err">Couldn't load meta decks: ${esc(e.message)}</div>`;
+    return;
+  }
+  if(location.hash!=='#meta-'+fmt&&location.hash!=='#meta')return;
+  metaMem[fmt]=d;
+  if(!d.archetypes?.length){body.innerHTML=`<div class="panel">No ${esc(FNAME[fmt])} decklists with archetypes were published on TopDeck.gg in the last ${d.days||30} days. Try another format.</div>`;return}
+  const own=ownedIndex();
+  const ownedOf=cards=>{const used=new Map();let have=0,total=0;for(const c of cards){total+=c.qty;const k=nameKey(c.name),o=own.get(k);if(!o)continue;const left=o.qty-(used.get(k)||0);const t=Math.max(0,Math.min(left,c.qty));have+=t;used.set(k,(used.get(k)||0)+t)}return{have,total}};
+  const max=Math.max(...d.archetypes.map(a=>a.share));
+  body.innerHTML=`<p class="meta">${d.decks} decklists from ${d.events} events in the last ${d.days} days.</p>
+    <div class="sum" style="margin-top:8px">${d.archetypes.map((a,i)=>`
+      <details class="panel" style="margin:0">
+        <summary style="cursor:pointer;list-style:none">
+          <div class="srow" style="grid-template-columns:minmax(0,10em) minmax(0,1fr) auto">
+            <div class="nm">${esc(a.name)}<div class="small">${a.count} deck${a.count>1?'s':''}${a.winRate!=null?` · ${Math.round(a.winRate*100)}% wins`:''}</div></div>
+            <div class="bar2"><i style="width:${Math.max(2,a.share/max*100)}%;background:var(--red)"></i></div>
+            <b>${(a.share*100).toFixed(1)}%</b>
+          </div>
+        </summary>
+        ${a.lists.map((l,j)=>{const o=ownedOf(l.cards);return`<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px">
+          <div style="font-weight:600">${esc(l.player||'Unknown player')} · ${l.wins}-${l.losses}${l.draws?'-'+l.draws:''}</div>
+          <div class="meta">${esc(l.event)}${l.date?' · '+new Date(l.date*1000).toLocaleDateString('en-CA',{month:'short',day:'numeric'}):''}</div>
+          <div class="meta" style="color:var(--ink);margin-top:2px">You own ${o.have} of the ${o.total} cards</div>
+          <div class="row" style="margin-top:8px"><button class="btn gold" type="button" data-quote="${i}:${j}">Quote this deck</button></div>
+        </div>`}).join('')}
+      </details>`).join('')}</div>`;
+  body.addEventListener('click',e=>{
+    const b=e.target.closest('[data-quote]');if(!b)return;
+    const[i,j]=b.dataset.quote.split(':').map(Number);
+    const a=d.archetypes[i],l=a.lists[j];
+    const cards=[];
+    for(const c of l.cards){const ex=cards.find(x=>x.board===c.board&&norm(x.name)===norm(c.name));if(ex)ex.qty+=c.qty;else cards.push({name:c.name,qty:c.qty,foil:false,board:c.board==='side'?'side':'main'})}
+    let name=a.name;if(realDecks().some(x=>x.name===name))name+=` (${l.player||'meta'})`;
+    const deck={id:newId(),name:name.slice(0,80),game:'mtg',status:'planning',format:fmt,cards,created:Date.now(),updated:Date.now()};
+    decks.push(deck);saveDecks();
+    pendingQuote=deck.id;deckTab='prices';
+    location.hash='#deck-'+deck.id;
+  });
+}
 
 /* =================== binder =================== */
 const B=$('#viewBinder');
@@ -1119,7 +1216,7 @@ function renderBinderGrid(){
 /* =================== routing =================== */
 function route(keep){
   const h=location.hash.slice(1);
-  const decksView=h==='decks'||h==='new'||h.startsWith('deck-')||h.startsWith('edit-');
+  const decksView=h==='decks'||h==='new'||h==='meta'||h.startsWith('meta-')||h.startsWith('deck-')||h.startsWith('edit-');
   const view=h==='binder'?'binder':decksView?'decks':'search';
   document.body.dataset.view=view;
   $('#viewSearch').hidden=view!=='search';V.hidden=view!=='decks';B.hidden=view!=='binder';
@@ -1127,6 +1224,7 @@ function route(keep){
   if(view==='binder'){viewBinder();if(!keep)window.scrollTo(0,0);return}
   if(view==='search'){if(state.cards.length)render();return}
   if(h==='decks')viewDeckList();
+  else if(h==='meta'||h.startsWith('meta-'))viewMeta(h.slice(5));
   else if(h==='new')viewEditor(null);
   else if(h.startsWith('edit-'))viewEditor(h.slice(5));
   else viewDeck(h.slice(5));

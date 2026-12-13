@@ -8,6 +8,8 @@
 // POST /sync (Authorization: Bearer <SYNC_KEY>) { decks: [...] } -> { decks: [...] }
 //   Saves your decks in a Cloudflare D1 database so phone and computer stay in sync.
 //   Needs a D1 database bound as DB and a secret named SYNC_KEY (see README.md).
+// GET /meta?format=modern -> { archetypes: [{ name, share, winRate, lists: [...] }], ... }
+//   Recent tournament archetypes and decklists from TopDeck.gg. Needs a secret named TOPDECK_KEY.
 
 const STORES = {
   '401': { host: 'https://store.401games.ca', name: '401 Games' },
@@ -33,7 +35,8 @@ export default {
       return sync(req, env, cors);
     }
     if (req.method !== 'GET') return json({ error: 'GET only' }, cors, 405);
-    if (url.pathname === '/health') return json({ ok: true, stores: Object.keys(STORES), db: !!(env.DB && env.SYNC_KEY) }, cors);
+    if (url.pathname === '/health') return json({ ok: true, stores: Object.keys(STORES), db: !!(env.DB && env.SYNC_KEY), meta: !!env.TOPDECK_KEY }, cors);
+    if (url.pathname === '/meta') return meta(url, env, ctx, cors);
     if (url.pathname !== '/price') return json({ error: 'Not found' }, cors, 404);
 
     const key = url.searchParams.get('store');
@@ -70,6 +73,110 @@ function fetchStore(url) {
   });
 }
 
+// ---- meta decks (TopDeck.gg) ----
+
+const META_FORMATS = { standard: 'Standard', pioneer: 'Pioneer', modern: 'Modern', legacy: 'Legacy', vintage: 'Vintage', pauper: 'Pauper' };
+
+async function meta(url, env, ctx, cors) {
+  if (!env.TOPDECK_KEY) return json({ error: 'Meta decks are not set up on this relay (no TOPDECK_KEY)' }, cors, 501);
+  const fmt = META_FORMATS[(url.searchParams.get('format') || '').toLowerCase()];
+  if (!fmt) return json({ error: 'Unknown format' }, cors, 400);
+  const days = Math.min(90, Math.max(7, parseInt(url.searchParams.get('days')) || 30));
+  const cacheKey = new Request(`https://relay.cache/meta?format=${fmt}&days=${days}`);
+  const hit = await caches.default.match(cacheKey);
+  if (hit) return json(await hit.json(), { ...cors, 'X-Cache': 'HIT' });
+
+  // TopDeck allows 5 of these searches a minute, so results are cached for 6 hours per format.
+  const r = await fetch('https://topdeck.gg/api/v2/tournaments', {
+    method: 'POST',
+    headers: { Authorization: env.TOPDECK_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ game: 'Magic: The Gathering', format: fmt, last: days, participantMin: 8, columns: ['name', 'decklist', 'wins', 'losses', 'draws'] }),
+  });
+  if (r.status === 401 || r.status === 403) return json({ error: 'TopDeck.gg rejected the API key' }, cors, 502);
+  if (r.status === 429) return json({ error: 'TopDeck.gg is busy, try again in a minute' }, cors, 503);
+  if (!r.ok) return json({ error: `TopDeck.gg returned ${r.status}` }, cors, 502);
+  const events = await r.json().catch(() => []);
+  const result = aggregateMeta(fmt, days, Array.isArray(events) ? events : []);
+  ctx.waitUntil(cache_put(cacheKey, result, 6 * 3600));
+  return json(result, cors);
+}
+
+function cache_put(key, data, seconds) {
+  return caches.default.put(key, new Response(JSON.stringify(data), {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${seconds}` },
+  }));
+}
+
+// A standings row's deck: structured deckObj when present, otherwise the decklist text.
+function parseTopdeckDeck(row) {
+  const out = [];
+  const obj = row.deckObj;
+  if (obj && typeof obj === 'object') {
+    for (const [section, board] of [['Mainboard', 'main'], ['Sideboard', 'side']]) {
+      const sec = obj[section];
+      if (!sec || typeof sec !== 'object') continue;
+      for (const [name, v] of Object.entries(sec)) {
+        const qty = typeof v === 'number' ? v : Number(v && (v.count ?? v.quantity ?? v.qty));
+        if (name && qty > 0) out.push({ name: String(name).slice(0, 150), qty: Math.min(99, Math.floor(qty)), board });
+      }
+    }
+    if (out.length) return out;
+  }
+  const text = typeof row.decklist === 'string' ? row.decklist : '';
+  if (!text || /^https?:\/\//i.test(text.trim())) return [];
+  let board = 'main';
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const head = line.replace(/^~+|~+$/g, '').replace(/[:\s]*\(?\d*\)?\s*$/, '').trim().toLowerCase();
+    if (/^~~/.test(line) || /^(main(board|deck)?|deck|sideboard|side board|commanders?|companion)$/.test(head)) {
+      board = /side/.test(head) ? 'side' : /commander|companion/.test(head) ? 'skip' : 'main';
+      continue;
+    }
+    if (board === 'skip') continue;
+    const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
+    if (!m) continue;
+    const name = m[2].replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+\S+)?\s*$/, '').trim();
+    if (name) out.push({ name: name.slice(0, 150), qty: Math.min(99, +m[1]), board });
+  }
+  return out;
+}
+
+function aggregateMeta(format, days, events) {
+  const byArch = new Map();
+  let players = 0, decks = 0;
+  for (const ev of events) {
+    for (const row of ev.standings || []) {
+      players++;
+      const name = String(row.archetype || '').trim();
+      if (!name || /^(unknown|other|n\/a)$/i.test(name)) continue;
+      const cards = parseTopdeckDeck(row);
+      const mainCount = cards.filter(c => c.board === 'main').reduce((s, c) => s + c.qty, 0);
+      if (mainCount < 40) continue;
+      decks++;
+      const a = byArch.get(name) || { name, count: 0, wins: 0, losses: 0, draws: 0, lists: [] };
+      a.count++;
+      a.wins += +row.wins || 0; a.losses += +row.losses || 0; a.draws += +row.draws || 0;
+      a.lists.push({
+        player: String(row.name || '').slice(0, 60),
+        event: String(ev.tournamentName || '').slice(0, 100),
+        tid: ev.TID || '',
+        date: +ev.startDate || 0,
+        wins: +row.wins || 0, losses: +row.losses || 0, draws: +row.draws || 0,
+        cards,
+      });
+      byArch.set(name, a);
+    }
+  }
+  const archetypes = [...byArch.values()].map(a => {
+    // best records first, newest first among equals
+    a.lists.sort((x, y) => ((y.wins - y.losses) - (x.wins - x.losses)) || (y.date - x.date));
+    const games = a.wins + a.losses + a.draws;
+    return { name: a.name, count: a.count, share: decks ? a.count / decks : 0, winRate: games ? a.wins / games : null, lists: a.lists.slice(0, 3) };
+  }).sort((x, y) => y.count - x.count).slice(0, 30);
+  return { format, days, events: events.length, players, decks, archetypes, source: 'TopDeck.gg', at: Date.now() };
+}
+
 // ---- deck sync (D1) ----
 
 let schemaReady = false;
@@ -92,6 +199,8 @@ function sameKey(a, b) {
   return diff === 0;
 }
 
+const DECK_FORMATS = ['standard', 'pioneer', 'modern', 'legacy', 'vintage', 'pauper', 'commander', 'premodern', 'other'];
+
 function cleanDeck(d) {
   const boards = ['main', 'side', 'maybe'];
   return {
@@ -99,6 +208,7 @@ function cleanDeck(d) {
     name: String(d.name || 'Untitled').slice(0, 80),
     game: 'mtg',
     status: d.status === 'owned' ? 'owned' : 'planning',
+    format: DECK_FORMATS.includes(d.format) ? d.format : '',
     cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 10000).filter(c => c && c.name).map(c => ({
       name: String(c.name).slice(0, 150),
       qty: Math.max(1, Math.min(999, parseInt(c.qty) || 1)),

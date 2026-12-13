@@ -1,9 +1,10 @@
 # ManaLedger relay: store prices + deck database
 
-One small Cloudflare Worker does two jobs for ManaLedger:
+One small Cloudflare Worker does three jobs for ManaLedger:
 
 1. **Store prices:** reads 401 Games and Face to Face prices (browsers block one site from reading another store's data directly).
-2. **Deck database:** saves your decks in a Cloudflare D1 database, so your phone and computer show the same decks.
+2. **Deck database:** saves your decks and binder in a Cloudflare D1 database, so your phone and computer show the same decks.
+3. **Meta decks:** fetches recent tournament archetypes and decklists from TopDeck.gg's free API, cached for 6 hours per format.
 
 Both are free on Cloudflare's free plan (100,000 Worker requests a day, 5 GB of D1 storage). One deck price check uses about 2 requests per unique card; a sync is 1 request.
 
@@ -25,7 +26,15 @@ Both are free on Cloudflare's free plan (100,000 Worker requests a day, 5 GB of 
 
 The Worker creates its table by itself on the first sync. There is nothing to run in the D1 console.
 
-## 3. Connect the app
+## 3. Add meta decks (about 2 minutes)
+
+1. Sign in at https://topdeck.gg and open https://topdeck.gg/developers. Create an API key (free).
+2. In Cloudflare, open your `manaledger-relay` Worker → **Settings → Variables and Secrets → Add**: type **Secret**, name `TOPDECK_KEY`, value your TopDeck key. Save and deploy.
+3. Open `/health` again. It should now say `"meta":true`.
+
+TopDeck.gg asks every app using its data to credit it with a link; ManaLedger shows "Tournament data provided by TopDeck.gg" on the Meta decks screen.
+
+## 4. Connect the app
 
 On each device, in the app go to **Decks → Settings**:
 
@@ -55,4 +64,6 @@ CREATE TABLE decks (
 You can browse it any time in the dashboard under **D1 → manaledger-decks → Console**, for example `SELECT id, json_extract(data, '$.name') AS name, updated FROM decks WHERE deleted = 0;`
 
 
+> **Updating the relay:** whenever `worker.js` changes, open the Worker → **Edit code**, paste the new file over the old code and **Deploy**. Your database, secrets and bindings stay as they are.
+>
 > Already set up a Worker under an older name (like `card-price-relay`)? It works the same; just paste the new `worker.js` over the old code and deploy.
