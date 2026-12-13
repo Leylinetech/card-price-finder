@@ -219,6 +219,18 @@ td.low{background:light-dark(#eef9f2,#13261b)}
 .topv{list-style:none;padding:0;margin:8px 0 0}
 .topv li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px dashed var(--line);font-size:14px;cursor:pointer}
 .topv img{width:34px;border-radius:2px;display:block}
+.sug-wrap{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0/.22);max-height:min(60vh,430px);overflow-y:auto;padding:4px}
+.sug button,.pp-list button{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:6px;border-radius:9px;cursor:pointer;min-height:52px}
+.sug button[aria-selected=true],.sug button:hover,.pp-list button:hover,.pp-list button[aria-selected=true]{background:var(--chip)}
+.sug img,.pp img,.pp-ph{width:46px;aspect-ratio:63/88;border-radius:3px;object-fit:cover;display:block;background:var(--chip)}
+.sug b,.pp b{font-weight:600;line-height:1.25}
+.pp{position:relative}
+.pp-btn{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:60px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 12px 6px 6px;text-align:left;cursor:pointer;font-size:15px}
+.pp-btn:disabled{cursor:default;opacity:.7}
+.pp-list{margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);max-height:min(55vh,420px);overflow-y:auto;padding:4px}
+.pp-list img,.pp-list .pp-ph{width:56px}
+.pp-list button{grid-template-columns:56px minmax(0,1fr);min-height:84px}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 10px}
 .dgrid .field select{width:100%}
 .vcard .dt{background:#2b2b33;color:#fff;font-size:10px;font-weight:800;border-radius:5px;padding:1px 5px;box-shadow:0 1px 2px rgb(0 0 0/.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%}
@@ -1337,14 +1349,84 @@ const B=$('#viewBinder');
 let binFilter='';
 const condOptions=sel=>CONDS.map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(l)} (${k})</option>`).join('');
 const langOptions=sel=>LANGS.map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(l)}</option>`).join('');
-const printOptions=(list,sel)=>`<option value="">Any printing (cheapest)</option>`+list.map(p=>`<option value="${esc(p.set+'/'+p.cn)}" ${p.set+'/'+p.cn===sel?'selected':''}>${esc(p.setName)} (${esc(String(p.set).toUpperCase())}) #${esc(p.cn)}${p.released?' · '+esc(p.released.slice(0,4)):''}</option>`).join('');
-async function fillPrintings(selEl,imgEl,name,current){
-  selEl.innerHTML=`<option value="${esc(current||'')}">Loading printings…</option>`;selEl.disabled=true;
-  let list=[];try{list=await loadPrintings(name)}catch{}
-  selEl.innerHTML=printOptions(list,current||'');selEl.disabled=false;
-  const show=()=>{const p=list.find(x=>x.set+'/'+x.cn===selEl.value);if(imgEl){imgEl.src=p?.sm||cardInfo[nameKey(name)]?.sm||'';imgEl.hidden=!imgEl.src}};
-  selEl.onchange=show;show();
-  return list;
+/* Printing picker: a list of every printing with its artwork, set, number, year and price */
+function makePrintPicker(el,onChange){
+  let list=[],value='',name='',open=false;
+  const keyOf=p=>p?p.set+'/'+p.cn:'';
+  const lab=p=>p?`${p.setName} (${String(p.set).toUpperCase()}) #${p.cn}`:'Any printing (cheapest)';
+  const priceOf=p=>{const u=p?.p&&(p.p.usd||p.p.usd_foil||p.p.usd_etched);return u?fmt(toCad(+u,'usd')):''};
+  const sub=p=>p?[(p.released||'').slice(0,4),priceOf(p)].filter(Boolean).join(' · '):'Valued at its cheapest version';
+  const thumb=p=>{const im=p?.sm||(!p&&cardInfo[nameKey(name)]?.sm)||'';return im?`<img loading="lazy" src="${url(im)}" alt="">`:'<span class="pp-ph"></span>'};
+  function render(){
+    const cur=list.find(p=>keyOf(p)===value)||null;
+    el.innerHTML=`<button type="button" class="pp-btn" ${name&&list.length?'':'disabled'} aria-haspopup="listbox" aria-expanded="${open}">${name?thumb(cur):'<span class="pp-ph"></span>'}<span><b>${esc(name?lab(cur):'Type a card name first')}</b>${name?`<br><span class="meta">${esc(cur?sub(cur):list.length+' printings · tap to choose')}</span>`:''}</span><span aria-hidden="true">▾</span></button>
+      ${open?`<div class="pp-list" role="listbox" aria-label="Printings">${[null,...list].map(p=>`<button type="button" role="option" aria-selected="${keyOf(p)===value}" data-k="${esc(keyOf(p))}">${thumb(p)}<span><b>${esc(lab(p))}</b><br><span class="meta">${esc(sub(p))}</span></span></button>`).join('')}</div>`:''}`;
+    if(open)el.dataset.open='1';else delete el.dataset.open;
+  }
+  el.addEventListener('click',e=>{
+    e._pp=el;// the list re-renders, so tell the outside-tap handler this tap was inside
+    if(e.target.closest('.pp-btn')){open=!open;render();if(open)el.querySelector('.pp-list [aria-selected=true]')?.scrollIntoView({block:'nearest'});return}
+    const o=e.target.closest('[data-k]');
+    if(o){value=o.dataset.k;open=false;render();onChange?.(value,list.find(p=>keyOf(p)===value)||null);el.querySelector('.pp-btn')?.focus()}
+  });
+  el.addEventListener('pp-close',()=>{if(open){open=false;render()}});
+  render();
+  return{
+    get value(){return value},
+    get list(){return list},
+    async load(n,cur){
+      name=n;value=cur||'';open=false;list=[];
+      el.innerHTML='<button type="button" class="pp-btn" disabled><span class="pp-ph"></span><span><b>Loading printings…</b></span><span></span></button>';
+      let got=[];try{got=await loadPrintings(n)}catch{}
+      if(name!==n)return got;
+      list=got;render();return list;
+    },
+    reset(){name='';value='';list=[];open=false;render()},
+  };
+}
+// close an open printing list when tapping elsewhere
+document.addEventListener('click',e=>{for(const el of document.querySelectorAll('.pp[data-open]'))if(e._pp!==el&&!el.contains(e.target))el.dispatchEvent(new Event('pp-close'))});
+
+/* Card-name suggestions with pictures */
+function makeNameSuggest(input,box,onPick){
+  let t,items=[],active=-1,seq=0;
+  const hide=()=>{box.hidden=true;input.setAttribute('aria-expanded','false');active=-1};
+  const render=()=>{
+    box.innerHTML=items.map((n,i)=>{const ci=cardInfo[nameKey(n)]||{};return`<button type="button" role="option" id="sug-${i}" aria-selected="${i===active}" data-n="${esc(n)}">${ci.sm?`<img src="${url(ci.sm)}" alt="">`:'<span class="pp-ph"></span>'}<span><b>${esc(n)}</b><br><span class="meta">${esc(ci.type||'')}</span></span></button>`}).join('');
+    box.hidden=!items.length;input.setAttribute('aria-expanded',String(!!items.length));
+    if(active>=0)input.setAttribute('aria-activedescendant','sug-'+active);else input.removeAttribute('aria-activedescendant');
+  };
+  input.addEventListener('input',()=>{
+    clearTimeout(t);const q=input.value.trim();
+    if(q.length<2){items=[];hide();return}
+    t=setTimeout(async()=>{
+      const my=++seq;
+      try{
+        const r=await scryFetch('https://api.scryfall.com/cards/autocomplete?'+new URLSearchParams({q}));
+        const d=await r.json();if(my!==seq)return;
+        items=(d.data||[]).slice(0,8);active=-1;render();
+        // fetch pictures for the suggestions in one request
+        const need=items.filter(n=>!cardInfo[nameKey(n)]?.sm);
+        if(need.length){
+          const r2=await scryFetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:need.map(n=>({name:n.split(' // ')[0]}))})});
+          if(r2.ok){const d2=await r2.json();for(const c of d2.data||[]){cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c)}store.set('cpf.ci',cardInfo)}
+          if(my===seq&&!box.hidden)render();
+        }
+      }catch{}
+    },250);
+  });
+  const pick=n=>{input.value=n;items=[];hide();onPick(n)};
+  box.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-n]');if(b){e.preventDefault();pick(b.dataset.n)}});
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)pick(b.dataset.n)});
+  input.addEventListener('keydown',e=>{
+    if(box.hidden||!items.length)return;
+    if(e.key==='ArrowDown'){e.preventDefault();active=(active+1)%items.length;render()}
+    else if(e.key==='ArrowUp'){e.preventDefault();active=(active-1+items.length)%items.length;render()}
+    else if(e.key==='Enter'&&active>=0){e.preventDefault();pick(items[active])}
+    else if(e.key==='Escape'){hide()}
+  });
+  input.addEventListener('blur',()=>setTimeout(hide,150));
+  return{hide};
 }
 function rememberPrint(name,key){
   if(!key)return;
@@ -1356,23 +1438,21 @@ function viewBinder(){
     <div class="dhead"><div><h2>Binder</h2><div class="bsum" id="bsum"></div></div></div>
     <form class="panel" id="binAdd" autocomplete="off">
       <h3>Add cards</h3>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start">
+      <div>
         <div>
-          <input id="binName" list="binNames" placeholder="Card name" aria-label="Card name" enterkeyhint="done" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px">
+          <div class="sug-wrap"><input id="binName" placeholder="Card name" aria-label="Card name" enterkeyhint="done" role="combobox" aria-autocomplete="list" aria-controls="binSug" aria-expanded="false" autocomplete="off" style="width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px"><div id="binSug" class="sug" role="listbox" aria-label="Matching cards" hidden></div></div>
           <div class="dgrid" style="margin-top:10px">
-            <label class="field">Printing<select id="binPrint" disabled><option value="">Type a card name first</option></select></label>
+            <div class="field" style="grid-column:1/-1">Printing<div class="pp" id="binPrint"></div></div>
             <label class="field">Condition<select id="binCond">${condOptions('NM')}</select></label>
             <label class="field">Language<select id="binLang">${langOptions('en')}</select></label>
           </div>
         </div>
-        <img id="binPrev" alt="" hidden style="width:84px;border-radius:5px;display:block">
       </div>
       <div class="addrow" style="margin-top:4px">
         <input id="binN" type="number" inputmode="numeric" min="1" max="999" value="1" aria-label="Copies">
         <label class="chk"><input type="checkbox" id="binFoil"> Foil</label>
         <button class="btn" type="submit">Add</button>
       </div>
-      <datalist id="binNames"></datalist>
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:36px">Paste a list instead</summary>
         <label class="field" style="margin-top:8px">One card per line, like a deck list: “4 Name”, “4x Name” or “Name”. Add “(SET) number” to record the printing, as Arena and Moxfield exports do.<textarea id="binList" spellcheck="false" placeholder="4 Lightning Bolt (2X2) 117&#10;2x Thoughtseize&#10;Sol Ring *F*"></textarea></label>
         <div class="dgrid"><label class="field">Condition for these<select id="binListCond">${condOptions('NM')}</select></label><label class="field">Language for these<select id="binListLang">${langOptions('en')}</select></label></div>
@@ -1402,20 +1482,17 @@ function viewBinder(){
   });
   $('#binValue').addEventListener('change',e=>{if(e.target.id==='valSrc'){store.set('cpf.valSrc',e.target.value);renderBinderValue();renderBinderGrid()}});
 
-  // name -> autocomplete, then load that card's printings for the picker
-  let acT,prT,resolved='';
+  // name -> suggestions with pictures, then that card's printings with pictures
+  let prT,resolved='';
+  const picker=makePrintPicker($('#binPrint'));
   const resolveName=async()=>{
     const q=$('#binName').value.trim();if(q.length<2)return'';
     try{const r=await scryFetch('https://api.scryfall.com/cards/named?'+new URLSearchParams({fuzzy:q}));if(!r.ok)return'';const c=await r.json();
       cardInfo[nameKey(c.name)]=infoFromCard(c);cardFull.set(nameKey(c.name),c);store.set('cpf.ci',cardInfo);return c.name}catch{return''}
   };
-  const loadPicker=async()=>{const n=await resolveName();if(!n||n===resolved)return;resolved=n;await fillPrintings($('#binPrint'),$('#binPrev'),n,'')};
-  $('#binName').addEventListener('input',e=>{
-    clearTimeout(acT);clearTimeout(prT);const q=e.target.value.trim();if(q.length<2)return;
-    acT=setTimeout(async()=>{try{const r=await scryFetch('https://api.scryfall.com/cards/autocomplete?'+new URLSearchParams({q}));const d=await r.json();
-      $('#binNames').innerHTML=(d.data||[]).slice(0,12).map(n=>`<option value="${esc(n)}"></option>`).join('')}catch{}},250);
-    prT=setTimeout(loadPicker,700);
-  });
+  const loadPicker=async()=>{const n=await resolveName();if(!n||n===resolved)return;resolved=n;await picker.load(n,'')};
+  makeNameSuggest($('#binName'),$('#binSug'),n=>{clearTimeout(prT);if(n!==resolved){resolved=n;picker.load(n,'')}});
+  $('#binName').addEventListener('input',e=>{clearTimeout(prT);if(e.target.value.trim().length>=3)prT=setTimeout(loadPicker,1200)});
   $('#binName').addEventListener('change',loadPicker);
   $('#binAdd').addEventListener('submit',async e=>{
     e.preventDefault();
@@ -1423,7 +1500,7 @@ function viewBinder(){
     const exact=resolved&&norm(resolved).startsWith(norm($('#binName').value.trim()).slice(0,3))?resolved:await resolveName();
     if(!exact){toast('Card not found on Scryfall. Check the spelling.');return}
     const n=Math.max(1,Math.min(999,parseInt($('#binN').value)||1)),foil=$('#binFoil').checked;
-    const pk=resolved===exact?$('#binPrint').value:'';
+    const pk=resolved===exact?picker.value:'';
     const[set,cn]=pk?pk.split('/'):['',''];
     rememberPrint(exact,pk);
     const det={set,cn,cond:$('#binCond').value,lang:$('#binLang').value};
@@ -1431,7 +1508,7 @@ function viewBinder(){
     const tag=detailTag(makeEntry(exact,n,foil,det));
     toast(`Added ${n} × ${exact}${tag?' ('+tag+')':''}${foil?' foil':''}`);
     $('#binName').value='';$('#binN').value=1;$('#binFoil').checked=false;resolved='';
-    $('#binPrint').innerHTML='<option value="">Type a card name first</option>';$('#binPrint').disabled=true;$('#binPrev').hidden=true;
+    picker.reset();
     renderBinderGrid();
     if(Object.keys(binPrices).length)calcBinderValue(false);else renderBinderValue();
   });
@@ -1472,7 +1549,7 @@ async function openEntry(i){
       <h2>${esc(c.name)}</h2>
       <p class="meta">In your binder${detailTag(c)?' · '+esc(detailTag(c)):''}${c.foil?' · Foil':''}</p>
       <div class="dgrid" style="margin-top:12px">
-        <label class="field" style="grid-column:1/-1">Printing<select id="enPrint"><option value="${esc(prKey(c))}">Loading printings…</option></select></label>
+        <div class="field" style="grid-column:1/-1">Printing<div class="pp" id="enPrint"></div></div>
         <label class="field">Condition<select id="enCond">${condOptions(condOf(c))}</select></label>
         <label class="field">Language<select id="enLang">${langOptions(langOf(c))}</select></label>
       </div>
@@ -1485,7 +1562,8 @@ async function openEntry(i){
   const dlg=$('#dlg');if(dlg.showModal&&!dlg.open)dlg.showModal();else dlg.setAttribute('open','');
   let qty=c.qty;
   $('#dlgBody').querySelectorAll('[data-q]').forEach(btn=>btn.onclick=()=>{qty=Math.max(0,Math.min(999,qty+(+btn.dataset.q)));$('#enQty').textContent=qty});
-  const current=()=>{const pk=$('#enPrint').value;const[set,cn]=pk?pk.split('/'):['',''];return makeEntry(c.name,qty,$('#enFoil').checked,{set,cn,cond:$('#enCond').value,lang:$('#enLang').value})};
+  let pp=prKey(c);
+  const current=()=>{const pk=pp;const[set,cn]=pk?pk.split('/'):['',''];return makeEntry(c.name,qty,$('#enFoil').checked,{set,cn,cond:$('#enCond').value,lang:$('#enLang').value})};
   let seq=0;
   const showPrices=async()=>{
     const my=++seq;
@@ -1495,10 +1573,8 @@ async function openEntry(i){
     if(!$('#enPrices')||my!==seq)return;
     box.innerHTML=`<ul class="topv" style="margin:0">${VAL_SRC.map(([id,l])=>{const x=r[id]||{};return`<li style="cursor:default;grid-template-columns:minmax(0,1fr) auto"><span><b style="color:var(--ink)">${esc(l)}</b><br><span class="meta">${esc(x.cad!=null?(x.label||''):(x.reason||'No price'))}</span></span><b style="color:var(--ink)">${x.cad!=null?(x.est?'≈ ':'')+fmt(x.cad):'—'}</b></li>`}).join('')}</ul>`;
   };
-  fillPrintings($('#enPrint'),null,c.name,prKey(c)).then(list=>{
-    const upd=()=>{const p=list.find(x=>x.set+'/'+x.cn===$('#enPrint').value);const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()};
-    $('#enPrint').onchange=upd;
-  });
+  const picker=makePrintPicker($('#enPrint'),(k,p)=>{pp=k;const im=$('#enImg');if(im){im.src=p?.img||ci.img||'';im.hidden=!im.src}showPrices()});
+  picker.load(c.name,prKey(c));
   ['enCond','enLang','enFoil'].forEach(id=>$('#'+id).addEventListener('change',showPrices));
   showPrices();
   $('#enDel').onclick=()=>{b.cards.splice(i,1);b.updated=Date.now();saveDecks();$('#dlg').close();toast(`Removed ${c.name}`);renderBinderGrid();renderBinderValue()};
