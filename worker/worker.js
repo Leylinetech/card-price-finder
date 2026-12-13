@@ -1,8 +1,8 @@
-// Card Price Finder relay: reads card prices from 401 Games and Face to Face Games
+// ManaLedger relay: reads Magic card prices from 401 Games and Face to Face Games
 // (both Shopify stores) and returns them to the app. Browsers can't read those
 // stores directly from another site, so this small Cloudflare Worker does it.
 //
-// GET /price?store=401|f2f&name=Arcbound%20Ravager&game=mtg|pkm
+// GET /price?store=401|f2f&name=Arcbound%20Ravager
 //   -> { store, name, listings: [{ title, url, foil, variants: [{ cond, price, available }] }] }
 // GET /health -> { ok: true, db: true|false }
 // POST /sync (Authorization: Bearer <SYNC_KEY>) { decks: [...] } -> { decks: [...] }
@@ -39,17 +39,16 @@ export default {
     const key = url.searchParams.get('store');
     const store = STORES[key];
     const name = (url.searchParams.get('name') || '').trim().slice(0, 150);
-    const game = url.searchParams.get('game') === 'pkm' ? 'pkm' : 'mtg';
     if (!store || !name) return json({ error: 'store and name are required' }, cors, 400);
 
-    const cacheKey = new Request(`https://relay.cache/price?store=${key}&game=${game}&name=${encodeURIComponent(name.toLowerCase())}`);
+    const cacheKey = new Request(`https://relay.cache/price?store=${key}&name=${encodeURIComponent(name.toLowerCase())}`);
     const cache = caches.default;
     const hit = await cache.match(cacheKey);
     if (hit) return json(await hit.json(), { ...cors, 'X-Cache': 'HIT' });
 
     let result;
     try {
-      result = { store: key, name, ...(await lookup(store.host, name, game, fetchStore)) };
+      result = { store: key, name, ...(await lookup(store.host, name, fetchStore)) };
     } catch (e) {
       return json({ store: key, name, error: String(e.message || e), listings: [] }, cors, 502);
     }
@@ -66,7 +65,7 @@ function json(data, headers = {}, status = 200) {
 
 function fetchStore(url) {
   return fetch(url, {
-    headers: { Accept: 'application/json', 'User-Agent': 'CardPriceFinder/1.0 (personal price lookup)' },
+    headers: { Accept: 'application/json', 'User-Agent': 'ManaLedger/1.0 (personal price lookup)' },
     cf: { cacheTtl: 900 },
   });
 }
@@ -98,7 +97,7 @@ function cleanDeck(d) {
   return {
     id: String(d.id),
     name: String(d.name || 'Untitled').slice(0, 80),
-    game: d.game === 'pkm' ? 'pkm' : 'mtg',
+    game: 'mtg',
     status: d.status === 'owned' ? 'owned' : 'planning',
     cards: (Array.isArray(d.cards) ? d.cards : []).slice(0, 500).filter(c => c && c.name).map(c => ({
       name: String(c.name).slice(0, 150),
@@ -146,28 +145,24 @@ async function sync(req, env, cors) {
 
 // ---- lookup (pure: also runs in a browser for testing, with host = '' and window.fetch) ----
 
-const fold = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
 const norm = s => fold(s).toLowerCase();
 
-// Pokémon names are case-sensitive at the end ("Charizard ex" and "Charizard EX" are different cards).
-function isMatch(title, name, game) {
-  const f = game === 'pkm' ? fold : norm;
-  const t = f(title), n = f(name.split(' // ')[0]);
+function isMatch(title, name) {
+  const t = norm(title), n = norm(name.split(' // ')[0]);
   if (!t.startsWith(n)) return false;
   const rest = t.slice(n.length);
   return rest === '' || /^( \(| \[| - | \/\/|,)/.test(rest);
 }
 
-function isSingle(type, game) {
+// Magic singles only: skip sealed product and other games' singles.
+function isSingle(type) {
   const t = (type || '').toLowerCase();
-  if (!t.includes('single')) return false;
-  if (game === 'pkm' && t.includes('magic')) return false;
-  if (game === 'mtg' && t.includes('pok')) return false;
-  return true;
+  return t.includes('single') && !/pok[eé]mon|yu-?gi|lorcana|one piece|flesh and blood|digimon|star wars/.test(t);
 }
 
-async function search(host, query, front, game, get) {
+async function search(host, query, front, get) {
   const q = new URLSearchParams({
     q: query,
     'resources[type]': 'product',
@@ -177,14 +172,14 @@ async function search(host, query, front, game, get) {
   const r = await get(`${host}/search/suggest.json?${q}`);
   if (!r.ok) throw new Error(`Store search returned ${r.status}`);
   const d = await r.json();
-  return (d.resources?.results?.products || []).filter(p => isMatch(p.title, front, game) && isSingle(p.type, game));
+  return (d.resources?.results?.products || []).filter(p => isMatch(p.title, front) && isSingle(p.type));
 }
 
-async function lookup(host, name, game, get) {
+async function lookup(host, name, get) {
   const front = name.split(' // ')[0].replace(/"/g, '');
   // An exact-phrase search finds the card far more reliably; fall back to a loose search.
-  let products = await search(host, `"${front}"`, front, game, get);
-  if (!products.length) products = await search(host, front, front, game, get);
+  let products = await search(host, `"${front}"`, front, get);
+  if (!products.length) products = await search(host, front, front, get);
   products = products.slice(0, 8);
   const listings = await Promise.all(products.map(async p => {
     const path = p.url.split('?')[0];

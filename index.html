@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Card Prices">
+<meta name="apple-mobile-web-app-title" content="ManaLedger">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#b80f2a">
-<title>Card price finder</title>
+<title>ManaLedger</title>
+<meta name="description" content="Search Magic cards, compare prices in Canadian dollars across stores, and keep your deck lists.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,9 +45,6 @@ nav.tabs{display:inline-flex;background:var(--red2);border-radius:999px;padding:
 nav.tabs a{color:#fff;text-decoration:none;padding:0 18px;min-height:40px;display:inline-flex;align-items:center;border-radius:999px;font-weight:600}
 nav.tabs a[aria-current=page]{background:#fff;color:var(--red)}
 header p{margin:6px 0 16px;opacity:.9;font-size:15px}
-.games{display:inline-flex;background:var(--red2);border-radius:999px;padding:4px;gap:4px;margin-bottom:12px}
-.games button{border:0;background:none;color:#fff;padding:0 18px;min-height:40px;border-radius:999px;cursor:pointer;font-weight:600}
-.games button[aria-pressed=true]{background:#fff;color:var(--red)}
 form.search{display:flex;gap:8px}
 form.search input{flex:1;min-height:52px;border:0;border-radius:12px;padding:0 16px;font-size:17px;background:#fff;color:#18181b}
 form.search button{min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--gold);color:#18181b;font-weight:700;cursor:pointer}
@@ -56,21 +54,16 @@ body[data-view=decks] #searchbox{display:none}
 <header>
   <div class="wrap">
     <div class="top">
-      <h1>Card price finder</h1>
+      <h1>ManaLedger</h1>
       <nav class="tabs" aria-label="Sections">
         <a href="#search" id="tabSearch">Search</a>
         <a href="#decks" id="tabDecks">Decks</a>
       </nav>
     </div>
     <div id="searchbox">
-      <p>Pokémon and Magic: The Gathering prices, converted to Canadian dollars.</p>
-      <div class="games" role="group" aria-label="Game">
-        <button type="button" data-game="both" aria-pressed="false">Both</button>
-        <button type="button" data-game="pkm" aria-pressed="false">Pokémon</button>
-        <button type="button" data-game="mtg" aria-pressed="false">Magic</button>
-      </div>
+      <p>Search Magic cards, compare prices in Canadian dollars, and keep your deck lists.</p>
       <form class="search" id="form" role="search">
-        <input id="q" type="search" placeholder="Card name, e.g. Charizard or Sol Ring" autocomplete="off" enterkeyhint="search" aria-label="Card name">
+        <input id="q" type="search" placeholder="Card name, e.g. Sol Ring or Lightning Bolt" autocomplete="off" enterkeyhint="search" aria-label="Card name">
         <button type="submit">Search</button>
       </form>
     </div>
@@ -96,7 +89,6 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
 .card .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
 .card h3{font-size:17px;font-weight:600;line-height:1.2}
 .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--chip);color:var(--ink)}
-.tag.pkm{background:#ffe27a;color:#3b2f00}.tag.mtg{background:#2b2b33;color:#fff}
 .own{display:block;background:var(--warn);border-radius:8px;padding:4px 8px;font-size:12.5px;font-weight:600;margin-top:4px}
 .price{font-family:Rubik,Inter,sans-serif;font-size:26px;font-weight:800;margin-top:6px;line-height:1.1}
 .price small{display:block;font-family:Inter,sans-serif;font-size:12px;font-weight:500;color:var(--mute)}
@@ -214,7 +206,7 @@ let toastT;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied')}catch{toast('Copy did not work in this browser')}}
 
-const state={game:store.get('cpf.game','both'),sort:store.get('cpf.sort','price-desc'),priced:store.get('cpf.priced',false),cards:[],fx:{usd:1.38,eur:1.6,date:'estimate',live:false},q:'',seq:0};
+const state={sort:store.get('cpf.sort','price-desc'),priced:store.get('cpf.priced',false),cards:[],fx:{usd:1.38,eur:1.6,date:'estimate',live:false},q:'',seq:0};
 
 /* =================== exchange rate =================== */
 async function loadFx(){
@@ -240,44 +232,11 @@ function showFx(){
 const toCad=(v,cur)=>v==null||v===''?null:+v*(cur==='eur'?state.fx.eur:state.fx.usd);
 
 /* =================== price sources =================== */
-// Pokémon TCG API often answers 500/502 on the first try, so retry a few times.
-async function ptcgFetch(u){
-  const key=store.get('cpf.key','');let r=null;
-  for(let a=0;a<8;a++){
-    try{r=await fetch(u,key?{headers:{'X-Api-Key':key}}:{})}catch{r=null}
-    if(r&&(r.ok||(r.status>=400&&r.status<500)))break;
-    await sleep(Math.min(250*(a+1),1200));
-  }
-  if(r?.status===429)throw new Error('Pokémon: daily search limit reached. Add a free API key in Decks → Settings.');
-  if(!r?.ok)throw new Error('Pokémon: the price service is not responding right now ('+(r?.status||'network error')+'). Try again in a moment.');
-  return r.json();
-}
 // Scryfall asks for ~10 requests a second at most.
 let scryGate=Promise.resolve();
 function scryFetch(u){const p=scryGate.then(()=>fetch(u,{headers:{Accept:'application/json'}}));scryGate=p.then(()=>sleep(110),()=>sleep(110));return p}
 
 /* ---- single-card search (Search tab) ---- */
-const PVAR={normal:'Normal',holofoil:'Holofoil',reverseHolofoil:'Reverse holo','1stEditionHolofoil':'1st Edition holo','1stEditionNormal':'1st Edition',unlimitedHolofoil:'Unlimited holo',unlimited:'Unlimited'};
-async function searchPokemon(q){
-  const t=q.replace(/["\\]/g,'').trim();
-  const query=/\s/.test(t)?`name:"${t}"`:`name:${t}*`;
-  const d=await ptcgFetch('https://api.pokemontcg.io/v2/cards?'+new URLSearchParams({q:query,pageSize:'60',orderBy:'-set.releaseDate',select:'id,name,number,rarity,set,images,tcgplayer,cardmarket'}));
-  return{cards:(d.data||[]).map(normPokemon),total:d.totalCount||0};
-}
-function normPokemon(c){
-  const prices=[];
-  for(const[k,v]of Object.entries(c.tcgplayer?.prices||{})){
-    const val=v.market??v.mid??v.low;
-    if(val!=null)prices.push({label:PVAR[k]||k,src:'TCGplayer',kind:v.market!=null?'market':'mid',cur:'usd',val,detail:{Low:v.low,Mid:v.mid,Market:v.market,High:v.high}});
-  }
-  prices.sort((a,b)=>b.val-a.val);
-  const cm=c.cardmarket?.prices;
-  if(cm){const v=cm.trendPrice??cm.averageSellPrice;if(v)prices.push({label:'All versions',src:'Cardmarket',kind:'trend',cur:'eur',val:v,detail:{Low:cm.lowPrice,Average:cm.averageSellPrice,Trend:cm.trendPrice}})}
-  const s=c.set||{};
-  return{game:'pkm',id:'p'+c.id,name:c.name,set:s.name,number:c.number+(s.printedTotal?'/'+s.printedTotal:''),rarity:c.rarity,released:(s.releaseDate||'').replaceAll('/','-'),
-    img:c.images?.small,imgL:c.images?.large||c.images?.small,prices,updated:c.tcgplayer?.updatedAt||c.cardmarket?.updatedAt||'',
-    links:[c.tcgplayer?.url&&{label:'TCGplayer',url:c.tcgplayer.url},c.cardmarket?.url&&{label:'Cardmarket',url:c.cardmarket.url}].filter(Boolean)};
-}
 async function scry(q){
   const r=await scryFetch('https://api.scryfall.com/cards/search?'+new URLSearchParams({q,unique:'prints',order:'released',dir:'desc'}));
   const d=await r.json().catch(()=>({}));
@@ -383,7 +342,6 @@ function parseList(text,game){
     name=name.replace(/\s*\*[a-z]+\*/gi,'').replace(/\s*[\(\[]foil[\)\]]/gi,'')
       .replace(/\s+\([A-Za-z0-9]{2,6}\)(\s+[A-Za-z0-9\-★]+)?\s*$/,'')
       .replace(/\s+\[[A-Za-z0-9]{2,6}\](\s+[A-Za-z0-9\-★]+)?\s*$/,'');
-    if(game==='pkm')name=name.replace(/\s+[A-Z][A-Za-z0-9\-]{1,6}\s+[A-Z]{0,4}\d+[a-z]?$/,'');
     name=name.replace(/\s+/g,' ').trim();
     if(!name||!qty)continue;
     const k=b+'|'+norm(name)+'|'+(foil?1:0);
@@ -437,20 +395,6 @@ async function apiMtgCard(name,foil){
     cm:cm?{cad:toCad(cm.v,'eur'),orig:cm.v,cur:'eur',url:cm.url,label:'Cheapest printing: '+cm.label}:{cad:null,reason:'No price'},
   };
 }
-async function apiPkmCard(name){
-  const d=await ptcgFetch('https://api.pokemontcg.io/v2/cards?'+new URLSearchParams({q:`name:"${name.replace(/["\\]/g,'')}"`,pageSize:'100',select:'id,name,set,tcgplayer,cardmarket'}));
-  let tcg=null,cm=null;
-  for(const c of d.data||[]){
-    for(const v of Object.values(c.tcgplayer?.prices||{})){const x=v.market??v.mid;if(x!=null&&(!tcg||x<tcg.v))tcg={v:x,url:c.tcgplayer.url,label:c.set?.name}}
-    const p=c.cardmarket?.prices;const y=p&&(p.trendPrice??p.averageSellPrice);
-    if(y&&(!cm||y<cm.v))cm={v:y,url:c.cardmarket.url,label:c.set?.name};
-  }
-  const nf=(d.data||[]).length?'No price':'Not found';
-  return{
-    tcg:tcg?{cad:toCad(tcg.v,'usd'),orig:tcg.v,cur:'usd',url:tcg.url,label:'Cheapest printing: '+tcg.label}:{cad:null,reason:nf},
-    cm:cm?{cad:toCad(cm.v,'eur'),orig:cm.v,cur:'eur',url:cm.url,label:'Cheapest printing: '+cm.label}:{cad:null,reason:nf},
-  };
-}
 async function relayCard(storeId,name,game,foil,cond){
   const base=settings.relay;
   if(!base)return{cad:null,reason:'Set up store prices'};
@@ -474,7 +418,7 @@ async function priceCard(game,c,cond,force){
   const k=pcKey(game,c,cond);
   if(!force&&priceCache[k]&&Date.now()-priceCache[k].t<PC_TTL)return priceCache[k].r;
   const [api,a401,af2f]=await Promise.all([
-    (game==='pkm'?apiPkmCard(c.name):apiMtgCard(c.name,c.foil)).catch(e=>({tcg:{cad:null,reason:'Error',err:e.message},cm:{cad:null,reason:'Error',err:e.message}})),
+    apiMtgCard(c.name,c.foil).catch(e=>({tcg:{cad:null,reason:'Error',err:e.message},cm:{cad:null,reason:'Error',err:e.message}})),
     relayCard('401',c.name,game,c.foil,cond),
     relayCard('f2f',c.name,game,c.foil,cond),
   ]);
@@ -532,10 +476,7 @@ async function run(q){
   $('#errs').innerHTML='';
   $('#count').textContent='Searching…';
   $('#grid').innerHTML=Array.from({length:8},()=>'<div class="card skel"><div class="art"><div class="ph"></div></div><div class="body"><div class="meta">&nbsp;</div></div></div>').join('');
-  const jobs=[];
-  if(state.game!=='mtg')jobs.push(searchPokemon(q));
-  if(state.game!=='pkm')jobs.push(searchMagic(q));
-  const res=await Promise.allSettled(jobs);
+  const res=await Promise.allSettled([searchMagic(q)]);
   if(my!==state.seq)return;
   const cards=[],errs=[];let total=0;
   for(const r of res){if(r.status==='fulfilled'){cards.push(...r.value.cards);total+=r.value.total}else errs.push(r.reason?.message||'A search failed. Check your connection.')}
@@ -560,7 +501,7 @@ function render(){
   $('#count').textContent=state.q
     ?(shown?`${shown} printing${shown>1?'s':''} for “${state.q}”`+(total>state.cards.length?` (top ${state.cards.length} of ${total.toLocaleString('en-CA')})`:''):`No cards found for “${state.q}”`)
     :'Search for a card to see prices';
-  if(!shown){$('#grid').innerHTML=state.q?`<div class="empty">Nothing matched. Try a shorter name, check the spelling, or switch games.</div>`:'';return}
+  if(!shown){$('#grid').innerHTML=state.q?`<div class="empty">Nothing matched. Try a shorter name or check the spelling.</div>`:'';return}
   const own=ownedIndex();
   $('#grid').innerHTML=list.map((c,i)=>tile(c,i,own)).join('');
   state.view=list;
@@ -574,7 +515,7 @@ function tile(c,i,own){
     <button class="art" data-i="${i}" aria-label="Show details for ${esc(c.name)}">${c.img?`<img loading="lazy" src="${url(c.img)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</button>
     <div class="body">
       <h3>${esc(c.name)}</h3>
-      <div class="meta"><span class="tag ${c.game}">${c.game==='pkm'?'Pokémon':'Magic'}</span>${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}</div>
+      <div class="meta">${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}</div>
       ${o?`<span class="own">${esc(ownText(o))}</span>`:''}
       ${m?`<div class="price">${fmt(c.main)}<small>${esc(m.src)} ${esc(m.kind)} · ${esc(m.label)}</small></div>`:'<div class="none">No price listed</div>'}
       ${rest.length?`<ul class="more">${rest.map(p=>`<li><span>${esc(p.label)} <span class="meta">${esc(p.src)}</span></span><b>${fmt(toCad(p.val,p.cur))}</b></li>`).join('')}</ul>`:''}
@@ -591,12 +532,12 @@ function openCard(c){
     return`<tr><td>${esc(p.label)}<div class="meta">${esc(p.src)}</div></td><td><b>${fmt(toCad(p.val,p.cur))}</b><div class="meta">${p.cur==='usd'?'US$':'€'}${(+p.val).toFixed(2)}</div></td>${hasRange?`<td class="meta" style="text-align:left">${cells}</td>`:''}</tr>`}).join('');
   const links=[...c.links,...caLinks(c)];
   const o=ownedIndex().get(nameKey(c.name));
-  const myDecks=decks.filter(d=>d.game===c.game);
+  const myDecks=decks;
   $('#dlgBody').innerHTML=`<div class="dl">
     <div>${c.imgL?`<img src="${url(c.imgL)}" alt="${esc(c.name)} card">`:'<div class="ph"></div>'}</div>
     <div>
       <h2>${esc(c.name)}</h2>
-      <p class="meta"><span class="tag ${c.game}">${c.game==='pkm'?'Pokémon':'Magic'}</span>${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}${c.released?' · released '+esc(c.released):''}</p>
+      <p class="meta">${esc(c.set)} · #${esc(c.number)}${c.rarity?' · '+esc(c.rarity):''}${c.released?' · released '+esc(c.released):''}</p>
       ${o?`<span class="own">${esc(ownText(o))}</span>`:''}
       ${c.prices.length?`<div class="scroll"><table><thead><tr><th>Version</th><th>CAD</th>${hasRange?'<th style="text-align:left">Range (CAD)</th>':''}</tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="none">No marketplace price listed for this printing.</p>'}
       ${c.updated?`<p class="meta">Prices updated ${esc(c.updated)}</p>`:''}
@@ -617,7 +558,7 @@ $('#dlgBody').addEventListener('click',e=>{
   toast(o?`Added to ${d.name}. Heads up: you already own ${o.qty}.`:`Added to ${d.name}`);
 });
 
-const SUGGEST=['Charizard','Pikachu','Umbreon','Sol Ring','Black Lotus','The One Ring'];
+const SUGGEST=['Sol Ring','Lightning Bolt','The One Ring','Ragavan, Nimble Pilferer','Arcbound Ravager','Black Lotus'];
 function addRecent(q){let r=store.get('cpf.recent',[]).filter(x=>x.toLowerCase()!==q.toLowerCase());r.unshift(q);store.set('cpf.recent',r.slice(0,8));chips()}
 function chips(){
   const r=store.get('cpf.recent',[]);
@@ -627,7 +568,6 @@ function chips(){
 
 /* =================== decks views =================== */
 const V=$('#viewDecks');
-const gameName=g=>g==='pkm'?'Pokémon':'Magic';
 const deckTotals=store.get('cpf.totals',{});
 
 function viewDeckList(){
@@ -639,7 +579,7 @@ function viewDeckList(){
       const t=deckTotals[d.id];
       return`<a class="dcard" href="#deck-${esc(d.id)}">
         <h3>${esc(d.name)}</h3>
-        <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span> <span class="tag ${d.game}">${gameName(d.game)}</span></div>
+        <div><span class="status ${d.status==='owned'?'owned':'planning'}">${d.status==='owned'?'I own this deck':'Planning'}</span></div>
         <div class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</div>
         ${t?`<div class="meta">Best price last check: <b style="color:var(--ink)">${fmt(t.total)}</b> (${esc(t.label)})</div>`:''}
       </a>`}).join('')}</div>`
@@ -652,7 +592,7 @@ function settingsPanel(){
   return`<details class="panel" id="settings" style="margin-top:28px"${document.getElementById('settings')?.open?' open':''}><summary style="cursor:pointer;font-weight:700;min-height:32px">Settings, backup and how prices work</summary>
     <h3 style="margin-top:14px">Canadian store prices</h3>
     <p class="meta">401 Games and Face to Face don't let other sites read their prices directly, so the app asks a small relay you run for free on Cloudflare. Paste its address here. Setup steps are in the repo's worker folder.</p>
-    <div class="row"><input id="relay" class="field" style="flex:1;min-width:240px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin:0" placeholder="https://card-price-relay.yourname.workers.dev" value="${esc(settings.relay)}" autocomplete="off" aria-label="Relay address"><button class="btn" id="saveRelay" type="button">Save and test</button></div>
+    <div class="row"><input id="relay" class="field" style="flex:1;min-width:240px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin:0" placeholder="https://manaledger-relay.yourname.workers.dev" value="${esc(settings.relay)}" autocomplete="off" aria-label="Relay address"><button class="btn" id="saveRelay" type="button">Save and test</button></div>
     <p id="relayMsg" class="meta"></p>
     <h3 style="margin-top:18px">Sync decks between devices</h3>
     <p class="meta">Your decks are saved in a small database on your relay, so your phone and computer show the same decks. Enter the same sync key on each device. It must match the SYNC_KEY secret on the relay.</p>
@@ -664,24 +604,21 @@ function settingsPanel(){
     <h3 style="margin-top:6px">Backup</h3>
     <p class="meta">Decks are saved in this browser on this device only. Export a backup now and then, and import it to move your decks to another device.</p>
     <div class="row"><button class="btn alt" id="exp" type="button">Download backup</button><button class="btn alt" id="expCopy" type="button">Copy backup</button><label class="btn alt" style="cursor:pointer">Import backup<input type="file" id="imp" accept="application/json,.json,text/plain" hidden></label></div>
-    <h3 style="margin-top:18px">Pokémon API key</h3>
-    <p class="meta">The Pokémon price source allows about 1,000 lookups a day without a key. A deck uses one per unique card. For more, get a free key at pokemontcg.io.</p>
-    <div class="row"><input id="key" type="password" style="flex:1;min-width:220px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px" placeholder="Optional API key" value="${esc(store.get('cpf.key',''))}" autocomplete="off" aria-label="Pokémon TCG API key"><button class="btn" id="saveKey" type="button">Save key</button></div>
     <h3 style="margin-top:18px">How prices work</h3>
     <p class="meta">401 Games and Face to Face: the cheapest in-stock copy in CAD, any printing, Near Mint unless you choose any condition. The stores don't show how many copies they have, so check quantities before ordering 4. TCGplayer and Cardmarket: market and trend averages for the cheapest printing, converted to CAD. Those are US and EU marketplaces, so expect extra shipping, duties and exchange fees. Foils marked *F* in a list are priced as foils.</p>
+    <p class="meta">ManaLedger is unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. Not approved or endorsed by Wizards. Card data and images from Scryfall.</p>
   </details>`;
 }
 
 function viewEditor(id){
   const d=id?deckById(id):null;
   if(id&&!d){location.hash='#decks';return}
-  const game=d?.game||store.get('cpf.lastGame','mtg');
+  const game='mtg';
   V.innerHTML=`
     <div class="dhead"><h2>${d?'Edit deck':'New deck'}</h2><a class="btn alt" href="${d?'#deck-'+esc(d.id):'#decks'}">Cancel</a></div>
     <form class="panel" id="edForm">
       <label class="field">Deck name<input id="edName" required maxlength="80" value="${esc(d?.name||'')}" placeholder="e.g. Affinity"></label>
       <div class="row" style="margin-bottom:12px">
-        <div class="seg" role="group" aria-label="Game"><button type="button" data-g="mtg" aria-pressed="${game==='mtg'}">Magic</button><button type="button" data-g="pkm" aria-pressed="${game==='pkm'}">Pokémon</button></div>
         <div class="seg" role="group" aria-label="Status"><button type="button" data-s="planning" aria-pressed="${(d?.status||'planning')==='planning'}">Planning to buy</button><button type="button" data-s="owned" aria-pressed="${d?.status==='owned'}">I own this deck</button></div>
       </div>
       <label class="field">Deck list<textarea id="edList" spellcheck="false" placeholder="4 Ancient Den&#10;2x Arcbound Ravager&#10;Welding Jar&#10;&#10;Sideboard&#10;2 Torpor Orb">${esc(d?listText(d):'')}</textarea></label>
@@ -692,7 +629,6 @@ function viewEditor(id){
   const prev=()=>{const cs=parseList($('#edList').value,g);const m=cs.filter(c=>c.board==='main').reduce((a,c)=>a+c.qty,0),sb=cs.filter(c=>c.board==='side').reduce((a,c)=>a+c.qty,0);
     $('#edPreview').textContent=cs.length?`Read ${m} main-deck cards${sb?` and ${sb} sideboard cards`:''} (${cs.length} different lines).`:'One card per line: “4 Name”, “4x Name” or just “Name” for one copy. A line saying Sideboard starts the sideboard.'};
   $('#edList').addEventListener('input',prev);if(d)prev();
-  V.querySelectorAll('[data-g]').forEach(b=>b.addEventListener('click',()=>{g=b.dataset.g;V.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));prev()}));
   V.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{s=b.dataset.s;V.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))}));
   $('#edForm').addEventListener('submit',e=>{
     e.preventDefault();
@@ -700,7 +636,6 @@ function viewEditor(id){
     const name=$('#edName').value.trim();
     if(!name){$('#edName').focus();return}
     if(!cards.length){$('#edPreview').textContent='Paste at least one card.';return}
-    store.set('cpf.lastGame',g);
     if(d){Object.assign(d,{name,game:g,status:s,cards,updated:Date.now()})}
     else decks.push({id:newId(),name,game:g,status:s,cards,created:Date.now(),updated:Date.now()});
     saveDecks();
@@ -717,7 +652,7 @@ function viewDeck(id,autoPrice){
   const owned=d.status==='owned';
   V.innerHTML=`
     <div class="dhead"><div><h2>${esc(d.name)}</h2>
-      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span> <span class="tag ${d.game}">${gameName(d.game)}</span> <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
+      <div style="margin-top:6px"><span class="status ${owned?'owned':'planning'}">${owned?'I own this deck':'Planning'}</span> <span class="meta">${countCards(d,'main')} main${countCards(d,'side')?` · ${countCards(d,'side')} sideboard`:''}</span></div></div>
       <div class="row"><a class="btn alt" href="#decks">All decks</a><a class="btn alt" href="#edit-${esc(d.id)}">Edit</a></div></div>
     <div class="panel">
       <div class="opts">
@@ -758,7 +693,7 @@ function showOwnedOnly(d){
 
 async function priceDeck(d,force){
   const my=++pricingRun;
-  const game=d.game,cond=settings.cond;
+  const game='mtg',cond=settings.cond;
   const uniq=new Map();
   for(const c of d.cards){if(c.board==='maybe')continue;const k=norm(c.name)+'|'+(c.foil?1:0);if(!uniq.has(k))uniq.set(k,c)}
   const items=[...uniq.entries()];
@@ -854,12 +789,11 @@ V.addEventListener('click',async e=>{
     catch{m.textContent='Could not reach the relay. Check the address, and that this site is in the relay’s allowed list.'}
     priceCache={};store.set('cpf.pc',{});
   }
-  if(t.id==='saveKey'){store.set('cpf.key',$('#key').value.trim());toast('Key saved')}
   if(t.id==='saveSync'){const k=$('#syncKey').value.trim();store.set('cpf.syncKey',k);if(!k){syncStatus('Sync is off.');return}syncStatus('Syncing…');await syncNow(true)}
   if(t.id==='exp'||t.id==='expCopy'){
-    const data=JSON.stringify({app:'card-price-finder',version:1,exported:new Date().toISOString(),decks},null,1);
+    const data=JSON.stringify({app:'manaledger',version:1,exported:new Date().toISOString(),decks},null,1);
     if(t.id==='expCopy'){copy(data);return}
-    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=`card-decks-${new Date().toLocaleDateString('en-CA')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+    try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=`manaledger-decks-${new Date().toLocaleDateString('en-CA')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
     catch{copy(data)}
   }
 });
@@ -874,14 +808,14 @@ V.addEventListener('change',async e=>{
       let n=0;
       for(const x of list){
         if(!x||!x.id||!x.name||!Array.isArray(x.cards))continue;
-        const clean={id:String(x.id),name:String(x.name).slice(0,80),game:x.game==='pkm'?'pkm':'mtg',status:x.status==='owned'?'owned':'planning',
+        const clean={id:String(x.id),name:String(x.name).slice(0,80),game:'mtg',status:x.status==='owned'?'owned':'planning',
           cards:x.cards.filter(c=>c&&c.name).map(c=>({name:String(c.name).slice(0,150),qty:Math.max(1,Math.min(999,parseInt(c.qty)||1)),foil:!!c.foil,board:['main','side','maybe'].includes(c.board)?c.board:'main'})),
           created:+x.created||Date.now(),updated:Math.max(+x.updated||0,Date.now())};
         const i=decks.findIndex(y=>y.id===clean.id);
         if(i>=0)decks[i]=clean;else decks.push(clean);n++;
       }
       saveDecks();toast(`Imported ${n} deck${n===1?'':'s'}`);route();
-    }catch{toast('That file is not a Card Price Finder backup')}
+    }catch{toast('That file is not a ManaLedger backup')}
   }
 });
 
@@ -903,8 +837,6 @@ function route(keep){
 window.addEventListener('hashchange',route);
 
 /* =================== wiring =================== */
-function setGame(g){state.game=g;store.set('cpf.game',g);document.querySelectorAll('.games button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.game===g)))}
-document.querySelectorAll('.games button').forEach(b=>b.addEventListener('click',()=>{setGame(b.dataset.game);if(state.q)run(state.q)}));
 $('#form').addEventListener('submit',e=>{e.preventDefault();$('#q').blur();run($('#q').value)});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(b){$('#q').value=b.dataset.q;run(b.dataset.q)}});
 $('#sort').addEventListener('change',e=>{state.sort=e.target.value;store.set('cpf.sort',state.sort);render()});
@@ -913,7 +845,6 @@ $('#grid').addEventListener('click',e=>{const b=e.target.closest('button.art');i
 $('#close').addEventListener('click',()=>$('#dlg').close());
 $('#dlg').addEventListener('click',e=>{if(e.target===e.currentTarget)e.currentTarget.close()});
 
-setGame(state.game);
 $('#sort').value=state.sort;
 $('#priced').checked=state.priced;
 chips();showFx();route();

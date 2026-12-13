@@ -1,13 +1,13 @@
-# Card Price Finder
+# ManaLedger
 
-A phone-friendly web app for Pokémon and Magic: The Gathering cards, with prices in Canadian dollars.
+Search Magic: The Gathering cards, compare prices in Canadian dollars, and keep your deck lists. A phone-friendly web app you can add to your home screen.
 
 - **Search:** any card, every printing, with pictures, CAD prices and store links.
-- **Decks:** paste a deck list ("4 Name", "4x Name" or just "Name"), then compare buying the whole deck at 401 Games, Face to Face, TCGplayer or Cardmarket against the cheapest mix of stores, with shopping lists per store.
-- **Ownership:** mark decks you own; their cards are flagged (and can be skipped) when you price other decks or search.
+- **Price a deck:** paste a list ("4 Name", "4x Name" or just "Name"), then compare buying the whole deck at 401 Games, Face to Face, TCGplayer or Cardmarket against the cheapest mix of stores, with a shopping list per store.
+- **Keep your decks:** mark decks you own; those cards are flagged (and can be skipped) when you price other decks or search. Decks sync between devices.
 
-Data sources: Scryfall (Magic), Pokémon TCG API, Frankfurter (exchange rates), and 401 Games / Face to Face through the relay in [`worker/`](worker/README.md).
+Data sources: Scryfall (cards, images, TCGplayer and Cardmarket prices), Frankfurter (exchange rates), and 401 Games / Face to Face through the relay in [`worker/`](worker/README.md), which also holds the deck database (Cloudflare D1).
 
-Decks are saved on each device and, once the relay has its database (see [`worker/README.md`](worker/README.md)), synced between devices through Cloudflare D1. Decks → Settings → Download backup still makes a file copy.
+ManaLedger is unofficial Fan Content permitted under the Wizards of the Coast Fan Content Policy. Not approved or endorsed by Wizards. Card data and images courtesy of Scryfall.
 
 No build step: `index.html` is the whole app.
